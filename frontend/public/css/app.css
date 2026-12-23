@@ -1,9 +1,9 @@
 /* Vœux12
    Le papier pour écrire et relire, la nuit pour attendre.
    Bleu nuit et or viennent du logo ; l'or est réservé à la cire et au sable. */
-@font-face { font-family: Lora; src: url(/fonts/lora.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
-@font-face { font-family: Lora; src: url(/fonts/lora-italic.woff2) format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
-@font-face { font-family: Inter; src: url(/fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Lora; src: url(/static/fonts/lora.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Lora; src: url(/static/fonts/lora-italic.woff2) format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
+@font-face { font-family: Inter; src: url(/static/fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 
 :root {
   --paper: #F9F8F6;

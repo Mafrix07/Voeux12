@@ -5,6 +5,7 @@ import tempfile
 from datetime import timedelta
 from unittest import mock
 
+from django.contrib.staticfiles import finders
 from django.core import mail
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -343,6 +344,14 @@ class PageTests(Base):
         self.assertNotIn("__BUILD__", response.text)
         self.assertIn("javascript", response["Content-Type"])
         # Chaque fichier mis en cache existe : un seul manquant bloquerait l'installation.
-        from django.conf import settings
-        for path in re.findall(r'"/([^"?]+\.\w+)"', response.text):
-            self.assertTrue((settings.WHITENOISE_ROOT / path).exists(), path)
+        self.assert_assets(response.text, 20)
+
+    def test_page_assets_exist(self):
+        self.assert_assets(self.client.get("/").text, 8)
+
+    def assert_assets(self, text, at_least):
+        paths = re.findall(r'"/([^"?#]+\.\w+)"', text)
+        self.assertGreaterEqual(len(paths), at_least)
+        for path in paths:  # hors de /static/, Vercel ne les servirait pas
+            self.assertTrue(path.startswith("static/"), path)
+            self.assertTrue(finders.find(path.removeprefix("static/")), path)

@@ -5,7 +5,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 RUN DEBUG=true python manage.py collectstatic --noinput \
- && python -m whitenoise.compress --quiet frontend/public \
+ && python -m whitenoise.compress --quiet staticfiles \
  && useradd --system --uid 10001 voeux12 \
  && mkdir -p /data/media && chown -R voeux12 /data
 USER voeux12

@@ -1,6 +1,7 @@
 """Les deux fichiers du frontend qui ont besoin du serveur : la page (aperçu de
 partage au nom de la capsule) et le service worker (numéro de version)."""
 import hashlib
+import os
 from functools import lru_cache
 
 from django.conf import settings
@@ -19,7 +20,9 @@ DEFAULT_DESCRIPTION = (
 
 def compute_build():
     """Empreinte du frontend : tout changement renouvelle le cache de la PWA."""
-    digest = hashlib.sha256()
+    # Sur Vercel, css et js vivent sur le CDN et non à côté du serveur : c’est le
+    # numéro du déploiement qui signale leurs changements.
+    digest = hashlib.sha256(os.environ.get("VERCEL_DEPLOYMENT_ID", "").encode())
     for path in sorted(settings.FRONTEND_DIR.rglob("*")):
         if path.is_file() and path.suffix not in (".gz", ".br"):
             digest.update(path.name.encode() + path.read_bytes())

@@ -61,7 +61,7 @@ Le projet est prêt : `vercel.json` règle la région (Francfort), les migration
 pip install -r requirements.txt
 python manage.py migrate && python manage.py createcachetable
 python manage.py collectstatic --noinput
-python -m whitenoise.compress frontend/public
+python -m whitenoise.compress staticfiles
 gunicorn config.wsgi --bind 127.0.0.1:8000 --workers 2 --threads 4 --timeout 120
 ```
 

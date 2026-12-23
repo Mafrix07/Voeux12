@@ -127,14 +127,10 @@ USE_TZ = True
 
 # --- Fichiers ------------------------------------------------------------------
 FRONTEND_DIR = BASE_DIR / "frontend"
-STATIC_URL = "/static/"  # fichiers de l'admin uniquement
+STATIC_URL = "/static/"
+STATICFILES_DIRS = [FRONTEND_DIR / "public"]  # css, js, icônes, polices, manifest.json
 STATIC_ROOT = BASE_DIR / "staticfiles"
-WHITENOISE_ROOT = FRONTEND_DIR / "public"  # /css, /js, /icons, /manifest.json…
 WHITENOISE_MAX_AGE = 0 if DEBUG else 300
-if ON_VERCEL:
-    def WHITENOISE_ADD_HEADERS_FUNCTION(headers, path, url):
-        # Le CDN garde css, js et polices jusqu’au prochain déploiement.
-        headers["Vercel-CDN-Cache-Control"] = "max-age=31536000"
 
 # Aucun MEDIA_URL : photos et voix ne sortent que par une vue qui vérifie la date.
 MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "private_media"))
