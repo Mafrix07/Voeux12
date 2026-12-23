@@ -1,10 +1,10 @@
 {% autoescape off %}Bonjour {{ name }},
 
-Le {{ capsule.created_at|date:"j F Y" }}, {{ capsule.creator_name }} a préparé quelque chose pour vous. {% if count > 1 %}{{ count }} lettres ont été écrites, puis scellées{% else %}Une lettre a été écrite, puis scellée{% endif %} jusqu’à aujourd’hui. {% if count > 1 %}Elles vous attendent.{% else %}Elle vous attend.{% endif %}
+Le {{ capsule.created_at|date:"j F Y" }}, {{ creator }} a préparé quelque chose pour vous. {% if count > 1 %}{{ count }} lettres ont été écrites, puis scellées{% else %}Une lettre a été écrite, puis scellée{% endif %} jusqu’à aujourd’hui. {% if count > 1 %}Elles vous attendent.{% else %}Elle vous attend.{% endif %}
 
 Ouvrir la capsule :
 {{ url }}
 
 Vœux12
 
-{{ capsule.creator_name }} nous a confié votre adresse pour ce seul message. Nous ne vous écrirons plus à ce sujet. Si ce nom ne vous dit rien, ignorez cet e-mail.{% endautoescape %}
+{{ creator }} nous a confié votre adresse pour ce seul message. Nous ne vous écrirons plus à ce sujet. Si ce nom ne vous dit rien, ignorez cet e-mail.{% endautoescape %}

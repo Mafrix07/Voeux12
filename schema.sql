@@ -70,3 +70,11 @@ BEGIN;
 CREATE TABLE "capsules_storedfile" ("name" varchar(255) NOT NULL PRIMARY KEY, "content" bytea NOT NULL);
 CREATE INDEX "capsules_storedfile_name_b33dd673_like" ON "capsules_storedfile" ("name" varchar_pattern_ops);
 COMMIT;
+
+-- 0004 : ouverture annoncée à tout le monde
+BEGIN;
+--
+-- Add field notification_sent to capsule
+--
+ALTER TABLE "capsules_capsule" ADD COLUMN "notification_sent" boolean DEFAULT false NOT NULL;
+COMMIT;

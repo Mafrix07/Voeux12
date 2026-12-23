@@ -1,16 +1,6 @@
-<!doctype html>
-<html lang="fr">
-<body style="margin:0;padding:0;background:#F9F8F6;color:#1F2421;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F9F8F6;">
-<tr><td align="center" style="padding:40px 20px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
-<tr><td style="padding-bottom:32px;"><img src="{{ site_url }}/static/icons/icon-192.png" width="72" height="72" alt="Vœux12" style="display:block;border:0;"></td></tr>
-<tr><td style="font-family:Lora,Georgia,serif;font-size:28px;line-height:1.3;color:#1A293A;padding-bottom:20px;">{{ name }}, le sceau peut enfin être brisé.</td></tr>
-<tr><td style="font-family:Lora,Georgia,serif;font-size:18px;line-height:1.6;padding-bottom:28px;">
-Le {{ capsule.created_at|date:"j F Y" }}, « {{ capsule.title }} » commençait.
-{% if count > 1 %}Aujourd’hui, {{ count }} lettres vous attendent. Installez-vous bien, et prenez votre temps.{% elif count == 1 %}Aujourd’hui, une lettre vous attend. Installez-vous bien, et prenez votre temps.{% else %}Personne n’y a finalement déposé de lettre. Il n’est pas trop tard pour ouvrir une nouvelle capsule.{% endif %}
-</td></tr>
-<tr><td style="padding-bottom:36px;"><a href="{{ url }}" style="display:inline-block;background:#1A293A;color:#F9F8F6;font-family:Inter,Arial,sans-serif;font-size:16px;font-weight:600;text-decoration:none;padding:16px 28px;border-radius:6px;">Ouvrir la capsule</a></td></tr>
-<tr><td style="font-family:Inter,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5B615D;border-top:1px solid #E2DDD3;padding-top:18px;">Vous recevez ce message parce que cette adresse a été confiée à cette capsule. C’est le seul que nous vous enverrons à son sujet.</td></tr>
-</table></td></tr></table>
-</body></html>
+{% extends "emails/base.html" %}
+{% block preview %}« {{ title }} » vient de s’ouvrir.{% endblock %}
+{% block title %}{{ name }}, le sceau peut enfin être brisé.{% endblock %}
+{% block text %}Le {{ capsule.created_at|date:"j F Y" }}, « {{ title }} » commençait.
+{% if count > 1 %}Aujourd’hui, {{ count }} lettres vous attendent. Installez-vous bien, et prenez votre temps.{% elif count == 1 %}Aujourd’hui, une lettre vous attend. Installez-vous bien, et prenez votre temps.{% else %}Personne n’y a finalement déposé de lettre. Il n’est pas trop tard pour ouvrir une nouvelle capsule.{% endif %}{% endblock %}
+{% block footer %}Vous recevez ce message parce que cette adresse a été confiée à cette capsule. C’est le dernier que nous vous enverrons à son sujet.{% endblock %}

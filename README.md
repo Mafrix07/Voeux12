@@ -20,7 +20,7 @@ python manage.py createcachetable    # compteurs anti-spam
 python manage.py runserver
 ```
 
-Ouvrez http://localhost:8000. En local, laissez `EMAIL_HOST` vide : les e-mails s'affichent dans la console.
+Ouvrez http://localhost:8000. En local, laissez `RESEND_API_KEY` et `SMTP_HOST` vides : les e-mails s'affichent dans la console.
 
 Tests : `python manage.py test` (l'utilisateur PostgreSQL doit pouvoir créer une base).
 
@@ -38,10 +38,10 @@ Le projet est prêt : `vercel.json` règle la région (Francfort), les migration
 
 1. `npx vercel login`, puis `npx vercel link` dans ce dossier.
 2. Dans le projet Vercel, onglet **Storage**, créez une base **Neon** (PostgreSQL) à Francfort. `DATABASE_URL` est ajoutée toute seule.
-3. Dans **Settings > Environment Variables**, pour *Production*, ajoutez `SECRET_KEY`, `CRON_SECRET` (16 caractères ou plus, lettres et chiffres), les `EMAIL_*` et `DEFAULT_FROM_EMAIL`.
+3. Dans **Settings > Environment Variables**, pour *Production*, ajoutez `SECRET_KEY`, `CRON_SECRET` (16 caractères ou plus, lettres et chiffres), puis de quoi envoyer les e-mails (voir [E-mails](#e-mails)).
 4. `npx vercel --prod`.
 
-`SITE_URL` prend l'adresse de production du projet. Fixez-la dès que vous avez votre domaine définitif, et ajoutez ce domaine à `ALLOWED_HOSTS`.
+`APP_BASE_URL` prend l'adresse de production du projet. Fixez-la dès que vous avez votre domaine définitif, et ajoutez ce domaine à `ALLOWED_HOSTS`.
 
 À savoir :
 
@@ -67,20 +67,52 @@ gunicorn config.wsgi --bind 127.0.0.1:8000 --workers 2 --threads 4 --timeout 120
 
 Avec Nginx, prévoyez `client_max_body_size 6m;`.
 
-### Cron, indispensable
+### E-mails
 
-Sans lui, aucun e-mail ne part le jour J :
+| Quand | À qui | Contenu |
+|---|---|---|
+| Une lettre est scellée | La personne qui l'a écrite, jamais le destinataire d'une capsule offerte | « Votre mot est en sécurité », la date et le lien privé |
+| Le jour J | Chaque participant, le créateur, et les destinataires si au moins une lettre existe | Le lien vers la capsule ouverte |
 
-```cron
-*/10 * * * * cd /srv/voeux12 && .venv/bin/python manage.py send_unlock_notifications
+Choisissez **un** moyen d'envoi. Il est reconnu aux clés présentes :
+
+```bash
+# Resend : vérifiez d'abord votre domaine sur resend.com/domains
+RESEND_API_KEY=re_…
+DEFAULT_FROM_EMAIL=Vœux12 <bonjour@votre-domaine.fr>
+
+# ou SMTP, par exemple Gmail avec un mot de passe d'application
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=voeux12.app@gmail.com
+SMTP_PASSWORD=…
 ```
 
-La commande peut être relancée sans risque : chaque personne n'est marquée « prévenue » qu'après un envoi réussi, et un échec est retenté pendant 7 jours. `--dry-run` compte les messages en attente. Elle se termine en erreur si un envoi échoue, pour déclencher vos alertes.
+Sans domaine vérifié, Resend n'accepte d'écrire qu'à l'adresse de votre propre compte.
+
+Si l'envoi d'une confirmation échoue, la lettre reste scellée et l'erreur est notée dans le journal ; la confirmation n'est pas retentée. En production sans moyen d'envoi, rien n'est perdu : les messages du jour J attendent que vous l'ayez réglé.
+
+### Cron quotidien, indispensable
+
+Sans lui, aucun e-mail ne part le jour J. Une fois par jour suffit, par exemple à 9 h, l'heure d'ouverture par défaut :
+
+```cron
+CRON_TZ=Europe/Paris
+5 9 * * * cd /srv/voeux12 && .venv/bin/python manage.py send_unlock_notifications >> /var/log/voeux12-cron.log 2>&1
+```
+
+Une capsule qui s'ouvre après ce passage est annoncée le lendemain. Pour prévenir dans les dix minutes, remplacez `5 9 * * *` par `*/10 * * * *`.
+
+- **Sur Vercel**, rien à installer : `vercel.json` appelle `/api/cron/notifications/` chaque jour, protégé par `CRON_SECRET`.
+- **Avec Docker**, le service `notifications` s'en charge toutes les 10 minutes.
+- **Ailleurs, sans cron** : faites appeler `https://votre-domaine/api/cron/notifications/` chaque jour par un service externe, avec l'en-tête `Authorization: Bearer <CRON_SECRET>`.
+
+La commande traite les capsules ouvertes dont `notification_sent` est faux. Elle peut être relancée sans risque : chaque personne n'est marquée « prévenue » qu'après un envoi réussi, et la capsule ne passe à `notification_sent = true` qu'une fois tout le monde prévenu. Un échec est retenté à chaque passage, sans renvoyer aux autres. `--dry-run` compte les messages en attente. Elle se termine en erreur si un envoi échoue, pour déclencher vos alertes.
 
 ### Avant d'ouvrir au public
 
 - [ ] HTTPS actif : l'installation, le micro et le partage en dépendent.
-- [ ] `SITE_URL` juste : les liens envoyés dans un an en dépendent. Si le domaine change, redirigez l'ancien.
+- [ ] `APP_BASE_URL` juste : les liens envoyés dans un an en dépendent. Si le domaine change, redirigez l'ancien.
 - [ ] `MEDIA_ROOT` sur un disque **persistant**. Sur Render ou Railway, il faut un volume, sinon photos et voix disparaissent à chaque déploiement.
 - [ ] Sauvegarde automatique de la base **et** de `MEDIA_ROOT`. C'est la promesse du produit : ces lettres doivent exister dans un an.
 - [ ] SPF, DKIM et DMARC en place sur le domaine d'envoi.
@@ -94,13 +126,16 @@ La commande peut être relancée sans risque : chaque personne n'est marquée «
 |---|---|
 | `SECRET_KEY` | Clé secrète de Django, obligatoire hors `DEBUG` |
 | `DEBUG` | `true` en développement seulement |
-| `SITE_URL`, `ALLOWED_HOSTS` | Adresse publique et domaines acceptés |
+| `APP_BASE_URL`, `ALLOWED_HOSTS` | Adresse publique, sans `/` final, et domaines acceptés. `SITE_URL` reste accepté |
 | `DATABASE_URL` | `postgres://utilisateur:motdepasse@hôte:5432/base` |
 | `MEDIA_ROOT` | Dossier privé et persistant des médias |
 | `MEDIA_STORAGE` | `disk` (par défaut) ou `database` (par défaut sur Vercel) |
 | `CRON_SECRET` | Ouvre `/api/cron/notifications/`, à appeler avec `Authorization: Bearer <secret>` |
 | `NUM_PROXIES` | Nombre de proxys devant l'app, pour l'anti-spam |
-| `EMAIL_*`, `DEFAULT_FROM_EMAIL` | Serveur SMTP et expéditeur |
+| `EMAIL_BACKEND` | Facultatif : `resend`, `smtp` ou `console`. Déduit des clés présentes |
+| `RESEND_API_KEY` | Clé d'API Resend |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | Serveur SMTP. Les anciens noms `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER` et `EMAIL_HOST_PASSWORD` restent acceptés |
+| `DEFAULT_FROM_EMAIL` | Expéditeur, par exemple `Vœux12 <bonjour@votre-domaine.fr>` |
 | `TIME_ZONE` | Fuseau des dates dans les e-mails |
 | `THROTTLE_*` | Limites par adresse IP |
 
@@ -123,6 +158,7 @@ La commande peut être relancée sans risque : chaque personne n'est marquée «
 - **Le lien fait office de clé.** Toute personne qui le possède peut écrire, puis lire à l'ouverture. Les e-mails ne sont pas vérifiés.
 - **Les textes ne sont pas chiffrés en base.** Quelqu'un qui administre le serveur pourrait techniquement les lire. Évitez de promettre le contraire dans votre communication.
 - **Les capsules offertes écrivent à des tiers.** Contre l'abus : 5 destinataires au plus, 10 capsules offertes par heure et par adresse IP (`THROTTLE_GIFT`), aucun lien accepté dans les noms, et rien n'est envoyé si aucune lettre n'a été écrite. L'e-mail du créateur n'étant pas vérifié, ajoutez cette vérification si le trafic grandit.
+- **La confirmation part vers une adresse non vérifiée**, avec le lien privé. Contre l'abus : 10 confirmations par heure et par adresse au plus, et un titre ou un prénom qui contient un lien est remplacé par une formule neutre. Une adresse mal tapée enverrait tout de même le lien à quelqu'un d'autre.
 - Une lettre scellée ne se modifie pas. Pour l'effacer sur demande, supprimez la contribution dans `/admin/` : ses fichiers partent avec elle.
 
 ## Organisation
@@ -131,7 +167,8 @@ La commande peut être relancée sans risque : chaque personne n'est marquée «
 config/                     réglages et routes
 capsules/                   modèles, API, tests
   management/commands/      send_unlock_notifications
-  templates/emails/         e-mail du jour J
+  templates/emails/         confirmation, ouverture, capsule offerte
+  emails.py, resend.py      composition des e-mails, envoi par Resend
 frontend/index.html         accueil et gabarits des écrans
 frontend/sw.js              service worker (n'intercepte jamais /api/)
 frontend/public/            css, js, polices, icônes, manifest.json

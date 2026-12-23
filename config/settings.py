@@ -22,7 +22,8 @@ def load_env_file(path):
 
 
 def env_bool(name, default=False):
-    return os.environ.get(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
+    # Une variable présente mais vide vaut « pas de réglage ».
+    return (os.environ.get(name, "").strip() or str(default)).lower() in ("1", "true", "yes", "on")
 
 
 def env_list(name, default=""):
@@ -45,7 +46,8 @@ if not SECRET_KEY:
 
 # Adresse publique, sans / final : liens des e-mails et aperçus de partage.
 SITE_URL = (
-    os.environ.get("SITE_URL")
+    os.environ.get("APP_BASE_URL")
+    or os.environ.get("SITE_URL")  # ancien nom, toujours accepté
     or (f"https://{VERCEL_HOST}" if VERCEL_HOST else "http://localhost:8000")
 ).rstrip("/")
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1")
@@ -178,19 +180,44 @@ REST_FRAMEWORK = {
 CRON_SECRET = os.environ.get("CRON_SECRET", "")
 
 # --- E-mail ------------------------------------------------------------------------
-EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
-EMAIL_BACKEND = (
-    "django.core.mail.backends.smtp.EmailBackend"
-    if EMAIL_HOST
-    else "django.core.mail.backends.console.EmailBackend"
-)
-EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
-EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
-EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL")
-EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", not EMAIL_USE_SSL)
-EMAIL_TIMEOUT = 15
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Vœux12 <bonjour@localhost>")
+def smtp_env(name, legacy, default=""):
+    """SMTP_* ; les anciens noms EMAIL_* restent acceptés."""
+    return os.environ.get(name) or os.environ.get(legacy) or default
+
+
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
+EMAIL_HOST = smtp_env("SMTP_HOST", "EMAIL_HOST")
+EMAIL_PORT = int(smtp_env("SMTP_PORT", "EMAIL_PORT", "587"))
+EMAIL_HOST_USER = smtp_env("SMTP_USER", "EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = smtp_env("SMTP_PASSWORD", "EMAIL_HOST_PASSWORD")
+# Le port 465 est chiffré dès la connexion, les autres après STARTTLS.
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", EMAIL_PORT == 465)
+EMAIL_USE_TLS = not EMAIL_USE_SSL and env_bool("EMAIL_USE_TLS", True)
+EMAIL_TIMEOUT = 10
+
+# « resend », « smtp », « console » ou le chemin Python d'un moteur Django.
+# Sans réglage : celui dont les identifiants sont présents, sinon la console.
+EMAIL_ENGINE = os.environ.get("EMAIL_BACKEND", "").strip() or (
+    "resend" if RESEND_API_KEY else "smtp" if EMAIL_HOST else "console")
+EMAIL_BACKEND = {
+    "resend": "capsules.resend.ResendBackend",
+    "smtp": "django.core.mail.backends.smtp.EmailBackend",
+    "console": "django.core.mail.backends.console.EmailBackend",
+}.get(EMAIL_ENGINE.lower(), EMAIL_ENGINE)
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL") or (
+    f"Vœux12 <{EMAIL_HOST_USER}>" if "@" in EMAIL_HOST_USER else "")
+# Une erreur ici se voit au déploiement ; plus tard, elle se verrait dans un an.
+if "." not in EMAIL_BACKEND:
+    raise ImproperlyConfigured("EMAIL_BACKEND vaut « resend », « smtp » ou « console ».")
+if EMAIL_BACKEND.endswith("ResendBackend") and not RESEND_API_KEY:
+    raise ImproperlyConfigured("EMAIL_BACKEND=resend demande RESEND_API_KEY.")
+if EMAIL_BACKEND.endswith("smtp.EmailBackend") and not EMAIL_HOST:
+    raise ImproperlyConfigured("EMAIL_BACKEND=smtp demande SMTP_HOST.")
+if not DEFAULT_FROM_EMAIL:
+    if not EMAIL_BACKEND.endswith("console.EmailBackend"):
+        raise ImproperlyConfigured(
+            "DEFAULT_FROM_EMAIL est obligatoire, par exemple : Vœux12 <bonjour@votre-domaine.fr>")
+    DEFAULT_FROM_EMAIL = "Vœux12 <bonjour@localhost>"
 
 # --- Sécurité ------------------------------------------------------------------------
 SECURE_CSP = {

@@ -22,7 +22,8 @@ class UserAdmin(ReadOnlyAdmin):
 
 @admin.register(Capsule)
 class CapsuleAdmin(ReadOnlyAdmin):
-    list_display = ["title", "creator_name", "created_at", "unlock_at"]
+    list_display = ["title", "creator_name", "created_at", "unlock_at", "notification_sent"]
+    list_filter = ["notification_sent"]
     search_fields = ["title", "creator__email"]
     date_hierarchy = "unlock_at"
 

@@ -1,0 +1,12 @@
+{% autoescape off %}{{ name }}, votre mot est en sécurité.
+
+{% if gift_for %}Votre lettre pour {{ gift_for }} est scellée. Elle s’ouvrira le {{ capsule.unlock_at|date:"j F Y" }}, et rien ne partira avant ce jour. La surprise reste entière.{% else %}Votre lettre est scellée dans la capsule « {{ title }} ». Elle s’ouvrira le {{ capsule.unlock_at|date:"j F Y" }}, et d’ici là elle reste fermée pour tout le monde{% if not is_creator %}, même pour {{ creator }}{% endif %}.{% endif %}
+
+Ce jour-là, nous vous écrirons. D’ici là, vivez.
+
+Voir la capsule :
+{{ url }}
+
+Vœux12
+
+Gardez ce lien pour vous{% if gift_for %}, et surtout ne le transférez pas à {{ gift_for }} avant le jour venu{% endif %} : il suffit pour entrer dans la capsule. Si vous n’avez rien écrit sur Vœux12, ignorez cet e-mail.{% endautoescape %}

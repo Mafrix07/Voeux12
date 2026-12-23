@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, SimpleRateThrottle
 from rest_framework.views import APIView
 
+from .emails import send_confirmation
 from .models import Capsule, Media
 from .serializers import (
     CapsuleCreateSerializer,
@@ -97,6 +98,7 @@ class ContributionCreateView(BaseView):
             contribution = serializer.save(capsule=capsule)
         except IntegrityError as exc:
             raise Conflict("Une lettre a déjà été scellée avec cet e-mail.") from exc
+        send_confirmation(contribution)  # n’échoue jamais : la lettre est déjà scellée
         return Response(
             {"name": contribution.display_name, "sealed_at": contribution.sealed_at},
             status=status.HTTP_201_CREATED,

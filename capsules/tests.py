@@ -1,8 +1,14 @@
 import io
+import json
+import os
 import re
 import shutil
+import subprocess
+import sys
 import tempfile
+import urllib.error
 from datetime import timedelta
+from email.message import Message
 from unittest import mock
 
 from django.contrib.staticfiles import finders
@@ -47,7 +53,11 @@ class Base(TestCase):
 
     def write(self, capsule, email="tom@example.com", **extra):
         data = {"name": "Tom", "email": email, "q1": SECRET, "q3": "À nous"}
-        return self.client.post(f"/api/capsules/{capsule.token}/contributions/", data | extra)
+        response = self.client.post(f"/api/capsules/{capsule.token}/contributions/", data | extra)
+        # À part : la confirmation immédiate a ses propres tests (ConfirmationTests).
+        self.confirmations = mail.outbox[:]
+        mail.outbox.clear()
+        return response
 
     def unlock(self, capsule, ago=timedelta(minutes=1)):
         Capsule.objects.filter(pk=capsule.pk).update(unlock_at=timezone.now() - ago)
@@ -227,6 +237,191 @@ class NotificationTests(Base):
         self.run_command()
         self.assertEqual([m.to[0] for m in mail.outbox], ["lea@example.com", "tom@example.com"])
 
+    def test_capsule_is_marked_only_once_everyone_was_told(self):
+        capsule, later = self.capsule(), self.capsule()
+        self.write(capsule)
+        self.unlock(capsule, ago=timedelta(days=30))  # un cron en panne ne fait rien perdre
+        sent = lambda c: Capsule.objects.get(pk=c.pk).notification_sent  # noqa: E731
+        with mock.patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError), \
+                self.assertLogs("capsules", "ERROR"), self.assertRaises(CommandError):
+            self.run_command()
+        self.assertFalse(sent(capsule))
+        self.run_command()
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertTrue(sent(capsule))
+        self.assertFalse(sent(later))
+
+    def test_dry_run_changes_nothing(self):
+        capsule = self.capsule()
+        self.unlock(capsule)
+        out = io.StringIO()
+        call_command("send_unlock_notifications", "--dry-run", stdout=out)
+        self.assertIn("1 e-mail", out.getvalue())
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(Capsule.objects.get().notification_sent)
+
+
+class ConfirmationTests(Base):
+    def test_member_is_reassured_at_once(self):
+        capsule = self.capsule()
+        self.assertEqual(self.write(capsule).status_code, 201)
+        [message] = self.confirmations
+        self.assertEqual(message.to, ["tom@example.com"])
+        year = str(timezone.localtime(capsule.unlock_at).year)
+        for body in (message.body, message.alternatives[0].content):
+            self.assertIn("en sécurité", body)
+            self.assertIn(year, body)
+            self.assertIn(f"https://voeux12.test/?c={capsule.token}", body)
+            self.assertIn("même pour Léa", body)
+            self.assertNotIn(SECRET, body)
+        for color in ("#F9F8F6", "#1F2421", "#1A2B3C", "#C89F5D"):
+            self.assertIn(color, message.alternatives[0].content)
+
+    def test_recipient_of_a_gift_is_never_told(self):
+        gift = {"recipients": [{"name": "Maman", "email": "Maman@Example.com"},
+                               {"name": "Papa", "email": "papa@example.com"}]}
+        capsule = Capsule.objects.get(token=self.create(**gift).json()["token"])
+        self.assertEqual(mail.outbox, [])
+        self.write(capsule)
+        self.assertEqual([m.to for m in self.confirmations], [["tom@example.com"]])
+        self.assertIn("Votre lettre pour Maman et Papa", self.confirmations[0].body)
+        # Même si quelqu'un signe une lettre avec son adresse.
+        self.assertEqual(self.write(capsule, email="MAMAN@example.com").status_code, 201)
+        self.assertEqual(self.confirmations, [])
+
+    def test_refused_letters_send_nothing(self):
+        capsule = self.capsule()
+        self.write(capsule)
+        for bad, code in (({}, 409), ({"email": "x"}, 400), ({"website": "s"}, 400)):
+            self.assertEqual(self.write(capsule, **bad).status_code, code)
+            self.assertEqual(self.confirmations, [])
+
+    def test_mail_failure_never_breaks_sealing(self):
+        capsule = self.capsule()
+        with mock.patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError), \
+                self.assertLogs("capsules", "ERROR"):
+            response = self.write(capsule)
+        self.assertEqual((response.status_code, set(response.json())), (201, {"name", "sealed_at"}))
+        self.assertEqual(Contribution.objects.count(), 1)
+
+    def test_not_configured_in_production(self):
+        """Le lien privé ne doit pas finir dans le journal du serveur."""
+        console = "django.core.mail.backends.console.EmailBackend"
+        with override_settings(EMAIL_BACKEND=console), self.assertLogs("capsules", "WARNING"), \
+                mock.patch("sys.stdout", io.StringIO()) as out:
+            self.assertEqual(self.write(self.capsule()).status_code, 201)
+        self.assertEqual(out.getvalue(), "")
+
+    def test_cannot_be_used_to_spam(self):
+        token = self.create(title="Gagnez sur spam.example").json()["token"]
+        self.write(Capsule.objects.get(token=token), name="www.spam.example")
+        [message] = self.confirmations
+        self.assertNotIn("spam", message.subject + message.body + message.alternatives[0].content)
+        with self.assertLogs("capsules", "WARNING"):
+            counts = []
+            for _ in range(11):
+                self.write(self.capsule())
+                counts.append(len(self.confirmations))
+        self.assertEqual(counts, [1] * 9 + [0, 0])
+
+    def test_html_is_escaped(self):
+        self.write(self.capsule(), name="<b>Tom</b>")
+        self.assertIn("&lt;b&gt;Tom", self.confirmations[0].alternatives[0].content)
+        self.assertIn("<b>Tom</b>", self.confirmations[0].body)
+
+
+@override_settings(EMAIL_BACKEND="capsules.resend.ResendBackend", RESEND_API_KEY="re_test",
+                   DEFAULT_FROM_EMAIL="Vœux12 <bonjour@voeux12.test>")
+class ResendTests(Base):
+    def error(self, code, name, **headers):
+        info = Message()
+        for key, value in headers.items():
+            info[key.replace("_", "-")] = value
+        return urllib.error.HTTPError(
+            "https://api.resend.com", code, "", info, io.BytesIO(json.dumps({"name": name}).encode()))
+
+    def send(self, *effects):
+        """Laisse Django envoyer un message, avec un Resend simulé."""
+        ok = mock.MagicMock()
+        message = mail.EmailMultiAlternatives("Été", "texte", to=["tom@example.com"])
+        message.attach_alternative("<p>html</p>", "text/html")
+        with mock.patch("urllib.request.urlopen", side_effect=[*effects, ok, ok]) as api, \
+                mock.patch("time.sleep") as self.sleep:
+            try:
+                message.send()
+            finally:
+                self.calls = api.call_args_list
+        return self.calls[0].args[0]
+
+    def test_request(self):
+        request = self.send()
+        self.assertEqual(request.full_url, "https://api.resend.com/emails")
+        self.assertEqual(request.get_header("Authorization"), "Bearer re_test")
+        self.assertTrue(request.get_header("User-agent"))
+        self.assertEqual(json.loads(request.data), {
+            "from": "Vœux12 <bonjour@voeux12.test>", "to": ["tom@example.com"],
+            "subject": "Été", "text": "texte", "html": "<p>html</p>"})
+        self.assertEqual(request.get_header("Idempotency-key"),
+                         self.send().get_header("Idempotency-key"))
+
+    def test_waits_when_too_fast_but_not_when_out_of_quota(self):
+        self.send(self.error(429, "rate_limit_exceeded", retry_after="2"))
+        self.assertEqual(len(self.calls), 2)
+        self.sleep.assert_called_once_with(2)
+        with self.assertRaisesMessage(OSError, "daily_quota_exceeded"):
+            self.send(self.error(429, "daily_quota_exceeded"))
+        self.assertEqual(len(self.calls), 1)
+
+    def test_refusal_keeps_people_pending(self):
+        capsule = self.capsule()
+        with override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
+            self.write(capsule)
+        self.unlock(capsule)
+        refused = [self.error(403, "validation_error"), self.error(403, "validation_error")]
+        with mock.patch("urllib.request.urlopen", side_effect=refused), \
+                self.assertLogs("capsules", "ERROR") as logs, self.assertRaises(CommandError):
+            call_command("send_unlock_notifications", stdout=io.StringIO())
+        self.assertNotIn("re_test", str(logs.output))
+        self.assertIsNone(Contribution.objects.get().notified_at)
+        self.assertFalse(Capsule.objects.get().notification_sent)
+
+
+class EmailSettingsTests(Base):
+    KEYS = ("EMAIL_BACKEND", "RESEND_API_KEY", "SMTP_HOST", "SMTP_PORT", "SMTP_USER",
+            "SMTP_PASSWORD", "EMAIL_HOST", "EMAIL_PORT", "EMAIL_HOST_USER", "EMAIL_HOST_PASSWORD",
+            "EMAIL_USE_SSL", "EMAIL_USE_TLS", "DEFAULT_FROM_EMAIL", "APP_BASE_URL", "SITE_URL")
+
+    def load(self, **env):
+        """Charge les réglages dans un processus neuf, comme au démarrage."""
+        code = ("import config.settings as s; print(s.EMAIL_BACKEND.split('.')[-2], s.EMAIL_HOST, "
+                "s.EMAIL_PORT, s.EMAIL_USE_SSL, s.EMAIL_USE_TLS, s.SITE_URL, ascii(s.DEFAULT_FROM_EMAIL), "
+                "sep='|')")
+        run = subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8",
+            env={**os.environ, **dict.fromkeys(self.KEYS, ""), "DEBUG": "1",
+                 "PYTHONUTF8": "1", **env})
+        return run.stdout.strip() or run.stderr.strip().splitlines()[-1]
+
+    def test_engine_follows_the_keys_present(self):
+        sender = {"DEFAULT_FROM_EMAIL": "a@b.fr"}
+        self.assertTrue(self.load().startswith("console||587|False|True|http://localhost:8000|"))
+        self.assertTrue(self.load(RESEND_API_KEY="re_x", **sender).startswith("resend|"))
+        smtp = self.load(SMTP_HOST="smtp.test", SMTP_PORT="465", SMTP_USER="moi@test.fr",
+                         APP_BASE_URL="https://v.test/")
+        self.assertEqual(smtp, "smtp|smtp.test|465|True|False|https://v.test|"
+                               + ascii("Vœux12 <moi@test.fr>"))
+        # Les anciens noms, déjà réglés en ligne, restent valables.
+        self.assertTrue(self.load(EMAIL_HOST="old.test", SITE_URL="https://o.test", **sender)
+                        .startswith("smtp|old.test|587|False|True|https://o.test|"))
+        self.assertTrue(self.load(EMAIL_BACKEND="console", RESEND_API_KEY="re_x").startswith("console|"))
+
+    def test_half_configured_is_refused_at_startup(self):
+        for env, hint in (({"EMAIL_BACKEND": "resend"}, "RESEND_API_KEY"),
+                          ({"EMAIL_BACKEND": "smtp"}, "SMTP_HOST"),
+                          ({"EMAIL_BACKEND": "pigeon"}, "EMAIL_BACKEND"),
+                          ({"RESEND_API_KEY": "re_x"}, "DEFAULT_FROM_EMAIL")):
+            self.assertRegex(self.load(**env), f"ImproperlyConfigured.*{hint}")
+
 
 class GiftTests(Base):
     MAMAN = {"name": "Maman", "email": "Maman@Example.com"}
@@ -314,6 +509,17 @@ class HostingTests(Base):
         with self.captureOnCommitCallbacks(execute=True):
             Contribution.objects.get().delete()
         self.assertEqual(StoredFile.objects.count(), 0)
+
+    def test_nobody_is_marked_notified_without_smtp(self):
+        capsule = self.capsule()
+        self.write(capsule)
+        self.unlock(capsule)
+        console = "django.core.mail.backends.console.EmailBackend"
+        with override_settings(EMAIL_BACKEND=console), self.assertRaises(CommandError):
+            call_command("send_unlock_notifications", stdout=io.StringIO())
+        self.assertIsNone(Contribution.objects.get().notified_at)
+        call_command("send_unlock_notifications", stdout=io.StringIO())
+        self.assertEqual(len(mail.outbox), 2)
 
     def test_cron_route_needs_its_secret(self):
         capsule = self.capsule()

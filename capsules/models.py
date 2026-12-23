@@ -72,6 +72,10 @@ class Capsule(models.Model):
     unlock_at = models.DateTimeField("s’ouvre le", default=one_year_from_now, db_index=True)
     created_at = models.DateTimeField("créée le", auto_now_add=True)
     creator_notified_at = models.DateTimeField("créateur prévenu le", null=True, editable=False)
+    # Vrai quand tout le monde a reçu l'e-mail d'ouverture. db_default : l'ancienne
+    # version de l'app doit pouvoir créer des capsules pendant un déploiement.
+    notification_sent = models.BooleanField("ouverture annoncée", default=False, db_default=False,
+                                            editable=False)
 
     class Meta:
         verbose_name = "capsule"

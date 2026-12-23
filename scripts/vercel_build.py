@@ -18,6 +18,9 @@ if os.environ.get("VERCEL_ENV") == "production":
         lines = "\n".join(f"  - {name} : {REQUIRED[name]}" for name in missing)
         sys.exit("\nVariables à ajouter dans Vercel (Settings > Environment Variables), "
                  f"puis relancer le déploiement :\n{lines}\n")
+    if not any(os.environ.get(name) for name in ("RESEND_API_KEY", "SMTP_HOST", "EMAIL_HOST")):
+        print("\nATTENTION : ni RESEND_API_KEY ni SMTP_HOST. Le site fonctionne, "
+              "mais aucun e-mail ne partira.\n")
     # Les migrations passent par la connexion directe, pas par le pool de Neon.
     direct = os.environ.get("DATABASE_URL_UNPOOLED")
     env = {**os.environ, **({"DATABASE_URL": direct} if direct else {})}
