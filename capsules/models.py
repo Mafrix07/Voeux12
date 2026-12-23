@@ -1,5 +1,6 @@
 import secrets
 import uuid
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
@@ -77,11 +78,23 @@ class Capsule(models.Model):
     notification_sent = models.BooleanField("ouverture annoncée", default=False, db_default=False,
                                             editable=False)
 
+    # Fuseau de la personne qui a choisi l'heure, par exemple « Africa/Lome ». Vide :
+    # celui du site. Il ne sert qu'à écrire les dates dans les e-mails.
+    time_zone = models.CharField("fuseau horaire", max_length=64, blank=True, default="",
+                                 db_default="", editable=False)
+
     class Meta:
         verbose_name = "capsule"
 
     def __str__(self):
         return self.title
+
+    @property
+    def tzinfo(self):
+        try:
+            return ZoneInfo(self.time_zone) if self.time_zone else timezone.get_default_timezone()
+        except (ValueError, OSError, ZoneInfoNotFoundError):
+            return timezone.get_default_timezone()
 
     @property
     def is_unlocked(self):

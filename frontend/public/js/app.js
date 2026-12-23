@@ -3,7 +3,7 @@
      /#creer           création         /#offrir           création d’un cadeau
      /?c=JETON         invitation, coffre scellé ou révélation selon l’état
      /?c=JETON#ecrire  écriture     /?c=JETON#coffre  coffre */
-import { getCapsule } from "./api.js";
+import { announce, getCapsule } from "./api.js";
 import { isSealed, remember } from "./store.js";
 import { scene, seasonNow } from "./scene.js";
 import { template } from "./ui.js";
@@ -73,7 +73,10 @@ export async function route() {
     const capsule = await getCapsule(token);
     if (current !== visit) return undefined; // l’utilisateur est déjà ailleurs
     remember(capsule);
-    if (capsule.is_unlocked) return await revealView(capsule);
+    if (capsule.is_unlocked) {
+      announce(token);
+      return await revealView(capsule);
+    }
     if (location.hash === "#ecrire") return writeView(capsule, { start: "q1" });
     if (location.hash === "#coffre" || isSealed(token)) return vaultView(capsule);
     return writeView(capsule);

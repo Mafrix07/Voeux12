@@ -176,8 +176,11 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": int(os.environ.get("NUM_PROXIES") or ("1" if ON_VERCEL else "0")),
 }
 
-# Protège /api/cron/notifications/. Sans lui, cette route est fermée.
+# Protège /api/cron/. Sans lui, ces routes sont fermées.
 CRON_SECRET = os.environ.get("CRON_SECRET", "")
+# Facultatif : prévenir à la minute exacte de l'ouverture (voir capsules/schedule.py).
+QSTASH_TOKEN = os.environ.get("QSTASH_TOKEN", "").strip()
+QSTASH_URL = (os.environ.get("QSTASH_URL", "").strip() or "https://qstash.upstash.io").rstrip("/")
 
 # --- E-mail ------------------------------------------------------------------------
 def smtp_env(name, legacy, default=""):

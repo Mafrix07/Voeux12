@@ -42,11 +42,14 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--dry-run", action="store_true", help="Compte sans rien envoyer.")
+        parser.add_argument("--capsule", type=int, help="Se limite à cette capsule (identifiant).")
 
-    def handle(self, *args, dry_run, **options):
+    def handle(self, *args, dry_run, capsule=None, **options):
         due = Capsule.objects.filter(
             unlock_at__lte=timezone.now(), notification_sent=False).order_by("unlock_at")
-        work = [(capsule, pending(capsule)) for capsule in due]
+        if capsule is not None:
+            due = due.filter(pk=capsule)
+        work = [(item, pending(item)) for item in due]
         total = sum(len(jobs) for _, jobs in work)
         if dry_run:
             self.stdout.write(f"{total} e-mail(s) à envoyer.")

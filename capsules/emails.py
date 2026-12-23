@@ -7,6 +7,8 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
+from django.utils import timezone
+from django.utils.formats import date_format
 
 logger = logging.getLogger(__name__)
 
@@ -31,23 +33,35 @@ def join_names(names):
     return f"{', '.join(first)} et {last}" if first else last
 
 
+def moment(value):
+    """« 23 décembre 2026 à 14 h 35 (GMT+1) » : le lecteur est peut-être ailleurs."""
+    local = timezone.localtime(value)
+    minutes = f"\u00a0{local:%M}" if local.minute else ""
+    offset = int(local.utcoffset().total_seconds() // 60)
+    hours, rest = divmod(abs(offset), 60)
+    gmt = "GMT" + (f"{'+' if offset > 0 else '-'}{hours}{f':{rest:02}' if rest else ''}" if offset else "")
+    return f"{date_format(local, 'j F Y')} à {local.hour}\u00a0h{minutes} ({gmt})"
+
+
 def deliver(kind, subject, to, capsule, context, connection=None):
     """Compose et envoie un message. Lève une exception si l'envoi échoue."""
-    context = {
-        "capsule": capsule,
-        "title": without_link(capsule.title, "Votre capsule"),
-        "creator": without_link(capsule.creator_name, "Quelqu’un"),
-        "url": f"{settings.SITE_URL}/?c={capsule.token}",
-        "site_url": settings.SITE_URL,
-        **context,
-    }
-    message = EmailMultiAlternatives(
-        subject=subject.format(**context),
-        body=render_to_string(f"emails/{kind}.txt", context),
-        to=[to],
-        connection=connection,
-    )
-    message.attach_alternative(render_to_string(f"emails/{kind}.html", context), "text/html")
+    with timezone.override(capsule.tzinfo):  # les dates telles que le créateur les a choisies
+        context = {
+            "capsule": capsule,
+            "opens": moment(capsule.unlock_at),
+            "title": without_link(capsule.title, "Votre capsule"),
+            "creator": without_link(capsule.creator_name, "Quelqu’un"),
+            "url": f"{settings.SITE_URL}/?c={capsule.token}",
+            "site_url": settings.SITE_URL,
+            **context,
+        }
+        message = EmailMultiAlternatives(
+            subject=subject.format(**context),
+            body=render_to_string(f"emails/{kind}.txt", context),
+            to=[to],
+            connection=connection,
+        )
+        message.attach_alternative(render_to_string(f"emails/{kind}.html", context), "text/html")
     message.send()
 
 

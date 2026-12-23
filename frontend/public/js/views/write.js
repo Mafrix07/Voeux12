@@ -3,7 +3,7 @@ import { envelope, sealEnvelope } from "../envelope.js";
 import { audioPlayer } from "../letter.js";
 import { canRecord, compressPhoto, recordVoice } from "../media.js";
 import { clearDraft, getDraft, getMe, remember, setDraft, setMe } from "../store.js";
-import { animate, checkFields, forWhom, formatDate, formatTime, h, showError, template, whenOpens } from "../ui.js";
+import { animate, checkFields, forWhom, formatDate, formatHour, formatTime, h, isToday, openingMoment, showError, template, whenOpens } from "../ui.js";
 import { lantern } from "../scene.js";
 import { go, setNight, show } from "../app.js";
 
@@ -25,12 +25,13 @@ export function writeView(capsule, { start = "invite" } = {}) {
     return url;
   };
   const opens = whenOpens(capsule.unlock_at);
-  const sealLabel = `Sceller ma lettre ${opens.startsWith("dans") ? "pour" : "jusqu’au"} ${opens.replace(/^le /, "")}`;
+  const sealLabel = `Sceller ma lettre ${opens.startsWith("dans") ? `pour ${opens}`
+    : isToday(capsule.unlock_at) ? `jusqu’à ${formatHour(capsule.unlock_at)}` : `jusqu’au ${formatDate(capsule.unlock_at)}`}`;
   let step = start;
   let recording = null;
   let busy = false;
 
-  t.text({ creator: capsule.creator_name, title: capsule.title, intro: capsule.intro, date: formatDate(capsule.unlock_at) });
+  t.text({ creator: capsule.creator_name, title: capsule.title, intro: capsule.intro, opening: openingMoment(capsule.unlock_at) });
   const who = forWhom(capsule);
   t.text({
     welcome: who ? `${capsule.creator_name} prépare une surprise pour ${who}.` : `${capsule.creator_name} a pensé à vous.`,

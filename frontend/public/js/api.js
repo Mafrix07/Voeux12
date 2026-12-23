@@ -36,6 +36,10 @@ export const createCapsule = (data) => call("", {
 });
 export const getCapsule = (token) => call(`${at(token)}/`);
 export const getReveal = (token) => call(`${at(token)}/reveal/`);
+// Fait partir les e-mails d’ouverture. Sans attendre la réponse : la lecture passe avant.
+export const announce = (token) => {
+  fetch(`/api/capsules/${at(token)}/announce/`, { method: "POST", keepalive: true }).catch(() => {});
+};
 // Une photo sur un réseau lent peut prendre du temps : on patiente deux minutes.
 export const sendLetter = (token, form) => call(`${at(token)}/contributions/`, {
   method: "POST", body: form, timeout: 120000,

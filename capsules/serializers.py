@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from zoneinfo import available_timezones
 
 from django.conf import settings
 from django.db import transaction
@@ -42,6 +43,7 @@ class CapsuleCreateSerializer(HoneypotMixin):
     title = serializers.CharField(max_length=80)
     intro = serializers.CharField(max_length=600, required=False, allow_blank=True, default="")
     unlock_at = serializers.DateTimeField(required=False)
+    time_zone = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
     creator_name = serializers.CharField(max_length=60)
     creator_email = serializers.EmailField(max_length=254)
 
@@ -52,11 +54,18 @@ class CapsuleCreateSerializer(HoneypotMixin):
 
     def validate_unlock_at(self, value):
         now = timezone.now()
-        if value < now + timedelta(hours=1):
-            raise serializers.ValidationError("Choisissez une date à venir.")
+        # Le jour même est permis, à la minute près. Deux minutes, pour au moins
+        # avoir le temps d’ouvrir la page où l’on écrit.
+        if value < now + timedelta(minutes=2):
+            raise serializers.ValidationError(
+                "Choisissez un moment à venir, au moins deux minutes après maintenant.")
         if value > now + timedelta(days=366 * 10):
             raise serializers.ValidationError("Choisissez une date dans les dix ans.")
         return value
+
+    def validate_time_zone(self, value):
+        """Un fuseau inconnu ne doit pas empêcher de créer : on prend celui du site."""
+        return value if value in available_timezones() else ""
 
     def validate_recipients(self, value):
         if len(value) > settings.MAX_RECIPIENTS_PER_CAPSULE:
@@ -81,6 +90,7 @@ class CapsuleCreateSerializer(HoneypotMixin):
             title=data["title"],
             intro=data["intro"],
             unlock_at=data.get("unlock_at") or one_year_from_now(),
+            time_zone=data["time_zone"],
             creator=User.objects.for_email(data["creator_email"], data["creator_name"]),
             creator_name=data["creator_name"],
         )

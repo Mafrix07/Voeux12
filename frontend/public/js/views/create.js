@@ -1,9 +1,11 @@
 import { createCapsule } from "../api.js";
 import { getMe, remember, setMe } from "../store.js";
-import { checkFields, forWhom, formatDate, shareBlock, showError, template } from "../ui.js";
+import { checkFields, forWhom, isToday, openingMoment, shareBlock, showError, template } from "../ui.js";
 import { show } from "../app.js";
 
-const OPENING_HOUR = 9; // une heure douce, dans le fuseau de la personne qui crée
+const OPENING_TIME = "09:00"; // une heure douce, dans le fuseau de la personne qui crée
+const MINUTE = 60000;
+const LEAD = 2 * MINUTE; // le même délai minimum que le serveur
 
 const pad = (n) => String(n).padStart(2, "0");
 const toInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -16,9 +18,9 @@ function shifted({ years = 0, days = 0 }) {
   return toInput(date);
 }
 
-function openingDate(value) {
-  const [y, m, d] = value.split("-").map(Number);
-  return new Date(y, m - 1, d, OPENING_HOUR);
+function openingAt(day, hour) {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d, ...hour.split(":").map(Number));
 }
 
 const MAX_RECIPIENTS = 5;
@@ -38,22 +40,36 @@ const WORDS = {
 export function createView({ gift = false } = {}) {
   const t = template("t-create");
   const form = t.one("form");
-  const { title, intro, date, creator_name: name, creator_email: email, website } = form.elements;
+  const { title, intro, date, time, creator_name: name, creator_email: email, website } = form.elements;
   const error = t.one(".error");
   const me = getMe();
   name.value = me.name || "";
   email.value = me.email || "";
   title.value = history.state?.title || "";
-  date.min = shifted({ days: 1 });
+  date.min = shifted({});
   date.max = shifted({ years: 10 });
   date.value = shifted({ years: 1 });
+  time.value = OPENING_TIME;
 
-  const describeDate = () => {
-    t.one("#s-date").textContent = date.value
-      ? `La capsule s’ouvrira le ${formatDate(openingDate(date.value))} à ${OPENING_HOUR} h.` : "";
-  };
-  describeDate();
-  date.addEventListener("input", describeDate);
+  const opening = () => openingAt(date.value, time.value);
+  const tooSoon = () => Boolean(date.value && time.value) && opening() < Date.now() + LEAD;
+  function describeOpening() {
+    const late = tooSoon();
+    time.setCustomValidity(late ? "Cette heure est déjà passée, ou presque. Choisissez-en une un peu plus tard." : "");
+    t.one("#s-date").textContent = !date.value || !time.value ? ""
+      : late ? time.validationMessage
+        : `La capsule s’ouvrira ${openingMoment(opening())}.${isToday(opening()) ? " Les lettres devront être écrites avant." : ""}`;
+  }
+  describeOpening();
+  time.addEventListener("input", describeOpening);
+  date.addEventListener("input", () => {
+    // Aujourd’hui, 9 h est souvent passé : on propose un quart d’heure plus tard.
+    if (tooSoon()) {
+      const soon = new Date(Date.now() + 15 * MINUTE);
+      if (isToday(soon) && isToday(opening())) time.value = `${pad(soon.getHours())}:${pad(soon.getMinutes())}`;
+    }
+    describeOpening();
+  });
   t.all(".hint").forEach((hint) => hint.addEventListener("click", () => {
     title.value = hint.textContent;
     title.focus();
@@ -93,13 +109,15 @@ export function createView({ gift = false } = {}) {
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!checkFields([...(isGift() ? people.querySelectorAll("input") : []), title, date, name, email], error)) return;
+    describeOpening(); // le temps a passé depuis la saisie
+    if (!checkFields([...(isGift() ? people.querySelectorAll("input") : []), title, date, time, name, email], error)) return;
     const button = t.one("[type=submit]");
     button.disabled = true;
     button.textContent = "On prépare la capsule…";
     try {
       const capsule = await createCapsule({
-        title: title.value, intro: intro.value, unlock_at: openingDate(date.value).toISOString(),
+        title: title.value, intro: intro.value, unlock_at: opening().toISOString(),
+        time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "", // pour les dates des e-mails
         creator_name: name.value, creator_email: email.value,
         recipients: isGift() ? rows().map((row) => {
           const [who, where] = row.querySelectorAll("input");
@@ -123,7 +141,7 @@ function created(capsule) {
   const t = template("t-created");
   const url = `/?c=${capsule.token}`;
   const who = forWhom(capsule);
-  t.text({ title: capsule.title, date: formatDate(capsule.unlock_at), who });
+  t.text({ title: capsule.title, opening: openingMoment(capsule.unlock_at), who });
   t.when(who ? "group" : "gift").hidden = true;
   if (who) t.text({ ready: "est prête.", "will-get": capsule.recipients.length > 1 ? "recevront" : "recevra" });
   t.slot("share").append(shareBlock(capsule));

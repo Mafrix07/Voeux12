@@ -1,7 +1,7 @@
 import { hourglass } from "../hourglass.js";
 import { lantern } from "../scene.js";
 import { isSealed } from "../store.js";
-import { avatar, calm, forWhom, formatDate, h, plural, shareBlock, template } from "../ui.js";
+import { avatar, calm, forWhom, formatDate, h, openingMoment, plural, shareBlock, template } from "../ui.js";
 import { route, show } from "../app.js";
 
 const MINUTE = 60000;
@@ -51,7 +51,7 @@ export function vaultView(capsule) {
   const offset = new Date(capsule.server_now).getTime() - Date.now();
 
   t.text({
-    title: capsule.title, intro: capsule.intro, creator: capsule.creator_name, date: formatDate(capsule.unlock_at),
+    title: capsule.title, intro: capsule.intro, creator: capsule.creator_name, opening: openingMoment(capsule.unlock_at),
     "members-title": presence(members.length, who),
     ...(who && { who, before: "avant l’ouverture." }),
   });

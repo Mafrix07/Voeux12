@@ -153,11 +153,17 @@
         <textarea id="f-intro" name="intro" class="ruled" rows="3" maxlength="600" aria-describedby="s-intro"></textarea>
         <p class="help" id="s-intro" data-t="intro-help">Ils le liront avant d’écrire. Dites-leur pourquoi vous avez pensé à eux.</p>
       </div>
-      <div class="field">
-        <label for="f-date">Le jour de l’ouverture</label>
-        <input id="f-date" name="date" data-missing="Quel jour aimeriez-vous vous retrouver ?" type="date" required aria-describedby="s-date">
-        <p class="help" id="s-date" aria-live="polite"></p>
+      <div class="pair">
+        <div class="field">
+          <label for="f-date">Le jour de l’ouverture</label>
+          <input id="f-date" name="date" data-missing="Quel jour aimeriez-vous vous retrouver ?" type="date" required aria-describedby="s-date">
+        </div>
+        <div class="field">
+          <label for="f-time">L’heure</label>
+          <input id="f-time" name="time" data-missing="À quelle heure la capsule doit-elle s’ouvrir ?" type="time" required aria-describedby="s-date">
+        </div>
       </div>
+      <p class="help" id="s-date" aria-live="polite"></p>
       <div class="pair">
         <div class="field">
           <label for="f-name">Votre prénom</label>
@@ -187,8 +193,8 @@
 <template id="t-created">
   <section class="page narrow">
     <h1 tabindex="-1">« <span data-t="title"></span> » <span data-t="ready">n’attend plus qu’eux.</span></h1>
-    <p class="lead" data-w="gift"><strong data-t="who"></strong> <span data-t="will-get">recevra</span> la capsule par e-mail le <span data-t="date"></span>, à condition qu’au moins une lettre soit écrite. Commencez par la vôtre, puis partagez ce lien avec ceux qui veulent écrire aussi.</p>
-    <p class="lead" data-w="group">Envoyez ce lien à celles et ceux que vous voulez retrouver le <span data-t="date"></span>. Il suffit pour entrer, ne le confiez qu’à eux.</p>
+    <p class="lead" data-w="gift"><strong data-t="who"></strong> <span data-t="will-get">recevra</span> la capsule par e-mail <span data-t="opening"></span>, à condition qu’au moins une lettre soit écrite. Commencez par la vôtre, puis partagez ce lien avec ceux qui veulent écrire aussi.</p>
+    <p class="lead" data-w="group">Envoyez ce lien à celles et ceux que vous voulez retrouver <span data-t="opening"></span>. Il suffit pour entrer, ne le confiez qu’à eux.</p>
     <div class="sheet"><div data-slot="share"></div></div>
     <p class="actions"><a class="btn" data-a="write" data-link>Écrire ma lettre</a> <a class="text-link" data-a="vault" data-link>Voir la capsule</a></p>
   </section>
@@ -214,7 +220,7 @@
       <fieldset class="step invite" data-step="invite">
         <h1 tabindex="-1" data-t="welcome"></h1>
         <blockquote class="word" data-w="intro"><p data-t="intro"></p><footer data-t="creator"></footer></blockquote>
-        <p class="lead">Dans la capsule « <span data-t="title"></span> », chacun dépose une lettre <span data-t="for-whom"></span>que personne ne lira avant le <strong data-t="date"></strong>. Pas même <span data-t="creator"></span>.</p>
+        <p class="lead">Dans la capsule « <span data-t="title"></span> », chacun dépose une lettre <span data-t="for-whom"></span>que personne ne lira avant l’ouverture, <strong data-t="opening"></strong>. Pas même <span data-t="creator"></span>.</p>
         <p class="actions"><button type="button" class="btn" data-b="next">Écrire ma lettre</button> <a class="text-link" data-a="vault" data-link>Voir la capsule</a></p>
         <p class="note">Trois questions, cinq minutes, aucun compte à créer.</p>
       </fieldset>
@@ -261,7 +267,7 @@
 
       <fieldset class="step" data-step="sign" hidden>
         <h2 class="ask" tabindex="-1">Signez votre lettre</h2>
-        <p class="help">Une fois scellée, elle ne pourra plus être relue ni modifiée avant le <span data-t="date"></span>.</p>
+        <p class="help">Une fois scellée, elle ne pourra plus être relue ni modifiée avant l’ouverture, <span data-t="opening"></span>.</p>
         <div class="field"><label for="w-name">Votre prénom ou surnom</label>
           <input id="w-name" name="name" data-missing="Signez votre lettre, vos proches voudront savoir qu’elle vient de vous." required maxlength="60" autocomplete="given-name"></div>
         <div class="field"><label for="w-email">Votre e-mail</label>
@@ -306,7 +312,7 @@
       </div>
       <div class="panel">
       <p class="countdown">Il reste encore <span class="big" data-t="big"></span> de silence <span data-t="before">avant vos retrouvailles.</span></p>
-      <p class="until"><span data-t="small"></span> Rendez-vous le <span data-t="date"></span>.</p>
+      <p class="until"><span data-t="small"></span> Rendez-vous <span data-t="opening"></span>.</p>
       <p class="whisper" data-t="whisper"></p>
       </div>
     </div>

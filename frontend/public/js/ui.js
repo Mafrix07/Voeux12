@@ -39,10 +39,19 @@ export async function animate(el, frames, duration, options = {}) {
 
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 export const formatDate = (value) => dateFormat.format(new Date(value)).replace(/^1 /, "1er ");
-/** « dans 12 mois » quand c'est bien un an, sinon la date exacte. */
+/** « 9 h » ou « 14 h 35 » */
+export function formatHour(value) {
+  const d = new Date(value);
+  return `${d.getHours()} h${d.getMinutes() ? ` ${String(d.getMinutes()).padStart(2, "0")}` : ""}`;
+}
+export const formatMoment = (value) => `${formatDate(value)} à ${formatHour(value)}`;
+export const isToday = (value) => new Date(value).toDateString() === new Date().toDateString();
+/** « aujourd’hui à 14 h 35 » ou « le 23 décembre 2026 à 9 h » */
+export const openingMoment = (value) => (isToday(value) ? `aujourd’hui à ${formatHour(value)}` : `le ${formatMoment(value)}`);
+/** « dans 12 mois » quand c'est bien un an, sinon le moment exact. */
 export function whenOpens(value) {
   const days = (new Date(value) - Date.now()) / 86400000;
-  return Math.abs(days - 365) < 5 ? "dans 12 mois" : `le ${formatDate(value)}`;
+  return Math.abs(days - 365) < 5 ? "dans 12 mois" : openingMoment(value);
 }
 export const formatTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 export const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
@@ -85,8 +94,9 @@ export function checkFields(fields, errorEl) {
       showError(errorEl, "");
     }, { once: true });
     const message = empty ? field.dataset.missing
+      : field.validity.customError ? field.validationMessage
       : field.type === "email" ? "Cet e-mail semble incomplet. Vérifiez-le, c’est là que nous vous préviendrons."
-        : field.type === "date" ? "Choisissez un jour à venir, d’ici dix ans au plus."
+        : field.type === "date" ? "Choisissez aujourd’hui ou un jour à venir, d’ici dix ans au plus."
           : "Quelque chose cloche ici. Pouvez-vous vérifier ?";
     showError(errorEl, message);
     field.focus();
@@ -101,7 +111,7 @@ export function shareBlock(capsule) {
   const t = template("t-share");
   const url = `${location.origin}/?c=${capsule.token}`;
   const who = forWhom(capsule);
-  const text = who ? `On prépare une surprise pour ${who} : des lettres scellées, qui s’ouvriront le ${formatDate(capsule.unlock_at)}. Tu veux écrire la tienne ?` : `J’ai pensé à toi pour « ${capsule.title} ». Chacun écrit une lettre, et on les ouvre tous ensemble le ${formatDate(capsule.unlock_at)}.`;
+  const text = who ? `On prépare une surprise pour ${who} : des lettres scellées, qui s’ouvriront ${openingMoment(capsule.unlock_at)}. Tu veux écrire la tienne ?` : `J’ai pensé à toi pour « ${capsule.title} ». Chacun écrit une lettre, et on les ouvre tous ensemble ${openingMoment(capsule.unlock_at)}.`;
   const input = t.one("input");
   input.value = url;
   input.addEventListener("focus", () => input.select());

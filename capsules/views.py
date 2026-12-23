@@ -1,6 +1,8 @@
+import logging
 import re
 
 from django.conf import settings
+from django.core.cache import cache
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError, connection
 from django.http import FileResponse, HttpResponse
@@ -14,12 +16,15 @@ from rest_framework.views import APIView
 
 from .emails import send_confirmation
 from .models import Capsule, Media
+from .schedule import schedule_upcoming, schedule_wakeup
 from .serializers import (
     CapsuleCreateSerializer,
     CapsuleStatusSerializer,
     ContributionCreateSerializer,
     RevealedContributionSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class Conflict(APIException):
@@ -74,6 +79,7 @@ class CapsuleCreateView(BaseView):
         serializer = CapsuleCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         capsule = serializer.save()
+        schedule_wakeup(capsule.unlock_at)  # n’échoue jamais
         return Response(CapsuleStatusSerializer(capsule).data, status=status.HTTP_201_CREATED)
 
 
@@ -152,6 +158,23 @@ class MediaView(BaseView):
         return response
 
 
+class AnnounceView(BaseView):
+    """Appelée par la page d’une capsule qui vient de s’ouvrir : la première
+    personne présente fait partir les e-mails, sans attendre le cron.
+
+    Publique sans risque : elle n’envoie rien avant l’heure, ni deux fois."""
+
+    def post(self, request, token):
+        capsule = unlocked_or_403(token)
+        # Une tentative par capsule toutes les 5 minutes, même si l’envoi échoue.
+        if not capsule.notification_sent and cache.add(f"announce:{capsule.pk}", 1, 300):
+            try:
+                call_command("send_unlock_notifications", capsule=capsule.pk)
+            except CommandError:
+                logger.exception("Annonce incomplète pour la capsule %s", capsule.pk)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class HealthView(BaseView):
     throttle_classes = []
 
@@ -167,13 +190,25 @@ class CronView(BaseView):
 
     throttle_classes = []
 
+    def prepare(self):
+        schedule_upcoming()
+
     def get(self, request):
         expected = f"Bearer {settings.CRON_SECRET}"
         if not settings.CRON_SECRET or not constant_time_compare(
                 request.headers.get("Authorization", ""), expected):
             raise PermissionDenied()
+        self.prepare()
         try:
             call_command("send_unlock_notifications")
         except CommandError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         return Response({"status": "ok"})
+
+
+class WakeView(CronView):
+    """Le réveil à l’heure exacte d’une ouverture. Il ne reprogramme rien :
+    sinon chaque réveil en créerait d’autres."""
+
+    def prepare(self):
+        pass

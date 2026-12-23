@@ -78,3 +78,11 @@ BEGIN;
 --
 ALTER TABLE "capsules_capsule" ADD COLUMN "notification_sent" boolean DEFAULT false NOT NULL;
 COMMIT;
+
+-- 0005 : fuseau horaire de la personne qui crée
+BEGIN;
+--
+-- Add field time_zone to capsule
+--
+ALTER TABLE "capsules_capsule" ADD COLUMN "time_zone" varchar(64) DEFAULT '' NOT NULL;
+COMMIT;

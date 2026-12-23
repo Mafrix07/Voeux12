@@ -1,6 +1,6 @@
 import { SEASONS, scene, seasonNow } from "../scene.js";
 import { capsules } from "../store.js";
-import { calm, formatDate, h } from "../ui.js";
+import { calm, h, openingMoment } from "../ui.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -61,7 +61,7 @@ export function refreshLanding() {
     const open = new Date(c.unlock_at) <= new Date();
     const link = h("a", { href: `/?c=${encodeURIComponent(c.token)}` },
       h("strong", { textContent: c.title }),
-      h("span", { textContent: open ? "Elle est ouverte" : `S’ouvre le ${formatDate(c.unlock_at)}` }));
+      h("span", { textContent: open ? "Elle est ouverte" : `S’ouvre ${openingMoment(c.unlock_at)}` }));
     link.dataset.link = "";
     return h("li", {}, link);
   }));

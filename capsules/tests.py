@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.error
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from email.message import Message
 from unittest import mock
 
@@ -40,7 +40,8 @@ class Base(TestCase):
         media = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, media, ignore_errors=True)
         settings = override_settings(
-            MEDIA_ROOT=media, SECURE_SSL_REDIRECT=False, SITE_URL="https://voeux12.test")
+            MEDIA_ROOT=media, SECURE_SSL_REDIRECT=False, SITE_URL="https://voeux12.test",
+            QSTASH_TOKEN="")
         settings.enable()
         self.addCleanup(settings.disable)
 
@@ -77,7 +78,7 @@ class CreationTests(Base):
         past = (timezone.now() - timedelta(days=1)).isoformat()
         far = (timezone.now() + timedelta(days=5000)).isoformat()
         for bad in ({"title": " "}, {"creator_email": "non"}, {"unlock_at": past},
-                    {"unlock_at": far}, {"website": "spam"}, {"title": "x" * 81}):
+                    {"unlock_at": far}, {"unlock_at": timezone.now().isoformat()}, {"website": "spam"}, {"title": "x" * 81}):
             self.assertEqual(self.create(**bad).status_code, 400, bad)
         self.assertEqual(Capsule.objects.count(), 0)
 
@@ -484,6 +485,101 @@ class GiftTests(Base):
         codes = [self.create(recipients=[self.MAMAN]).status_code for _ in range(11)]
         self.assertEqual(codes[9:], [201, 429])
         self.assertEqual(self.create().status_code, 201)
+
+
+class SameDayTests(Base):
+    """L'heure d'ouverture se choisit à la minute, même pour aujourd'hui."""
+
+    def soon(self, **delta):
+        return (timezone.now() + timedelta(**delta)).isoformat()
+
+    def announce(self, capsule):
+        return self.client.post(f"/api/capsules/{capsule.token}/announce/").status_code
+
+    def test_can_open_in_a_few_minutes(self):
+        moment = self.soon(minutes=5)
+        self.assertEqual(self.create(unlock_at=moment).status_code, 201)
+        self.assertEqual(Capsule.objects.get().unlock_at.isoformat(), moment)
+
+    def test_confirmation_gives_the_exact_time(self):
+        capsule = self.capsule()
+        for moment, text, zone in ((datetime(2030, 12, 23, 13, 35, tzinfo=UTC), "à 14\u00a0h\u00a035 ", "(GMT+1)"),
+                             (datetime(2030, 7, 1, 7, 0, tzinfo=UTC), "à 9\u00a0h ", "(GMT+2)")):
+            Capsule.objects.filter(pk=capsule.pk).update(unlock_at=moment)
+            self.write(capsule, email=f"{moment.year}{moment.month}@example.com")
+            message = self.confirmations[0]
+            for body in (message.body, message.alternatives[0].content):
+                self.assertIn(text + zone, body)
+
+    def test_mails_speak_the_time_of_the_creator(self):
+        late = datetime(2030, 12, 23, 23, 54, tzinfo=UTC)
+        for zone, text in (("Africa/Lome", "23 décembre 2030 à 23\u00a0h\u00a054 (GMT)"),
+                           ("Asia/Kolkata", "24 décembre 2030 à 5\u00a0h\u00a024 (GMT+5:30)"),
+                           ("America/New_York", "23 décembre 2030 à 18\u00a0h\u00a054 (GMT-5)"),
+                           ("Mars/Olympus", "24 décembre 2030 à 0\u00a0h\u00a054 (GMT+1)")):
+            response = self.create(unlock_at=late.isoformat(), time_zone=zone)
+            self.assertEqual(response.status_code, 201)
+            self.write(Capsule.objects.get(token=response.json()["token"]))
+            self.assertIn(text, self.confirmations[0].body)
+
+    def test_first_visitor_sends_the_mails_once(self):
+        capsule, other = self.capsule(), self.capsule()
+        self.write(capsule)
+        self.assertEqual(self.announce(capsule), 403)
+        self.assertEqual(mail.outbox, [])
+        self.unlock(capsule)
+        self.unlock(other)
+        self.assertEqual(self.announce(capsule), 204)
+        self.assertCountEqual([m.to[0] for m in mail.outbox], ["tom@example.com", "lea@example.com"])
+        cache.clear()
+        self.assertEqual(self.announce(capsule), 204)
+        self.assertEqual(len(mail.outbox), 2)
+        other.refresh_from_db()
+        self.assertFalse(other.notification_sent)
+
+    def test_failed_announce_is_silent_and_not_hammered(self):
+        capsule = self.capsule()
+        self.unlock(capsule)
+        with mock.patch("capsules.management.commands.send_unlock_notifications.deliver",
+                        side_effect=OSError) as deliver, self.assertLogs("capsules", "ERROR"):
+            self.assertEqual(self.announce(capsule), 204)
+            self.assertEqual(self.announce(capsule), 204)
+        self.assertEqual(deliver.call_count, 1)
+
+    @override_settings(QSTASH_TOKEN="qs", CRON_SECRET="s3cret")
+    def test_wakeup_is_booked_for_the_right_second(self):
+        with mock.patch("urllib.request.urlopen") as urlopen:
+            self.create()  # dans un an : le cron s'en chargera
+            urlopen.assert_not_called()
+            self.create(unlock_at=self.soon(minutes=10))
+            request = urlopen.call_args.args[0]
+        capsule = Capsule.objects.latest("pk")
+        self.assertEqual(request.full_url, "https://qstash.upstash.io/v2/publish/"
+                                           "https://voeux12.test/api/cron/wake/")
+        delay = int(request.get_header("Upstash-not-before")) - capsule.unlock_at.timestamp()
+        self.assertTrue(5 <= delay <= 6, delay)
+        self.assertEqual(request.get_header("Upstash-forward-authorization"), "Bearer s3cret")
+        self.assertNotIn(capsule.token, f"{request.full_url}{request.header_items()}")
+
+    @override_settings(QSTASH_TOKEN="qs", CRON_SECRET="s3cret")
+    def test_daily_cron_books_the_day_and_wakeups_do_not(self):
+        near, far = self.capsule(), self.capsule()
+        Capsule.objects.filter(pk=near.pk).update(unlock_at=self.soon(hours=20))
+        Capsule.objects.filter(pk=far.pk).update(unlock_at=self.soon(days=3))
+        auth = {"HTTP_AUTHORIZATION": "Bearer s3cret"}
+        with mock.patch("urllib.request.urlopen") as urlopen:
+            self.assertEqual(self.client.get("/api/cron/notifications/").status_code, 403)
+            self.assertEqual(self.client.get("/api/cron/wake/").status_code, 403)
+            self.assertEqual(self.client.get("/api/cron/wake/", **auth).status_code, 200)
+            urlopen.assert_not_called()
+            self.assertEqual(self.client.get("/api/cron/notifications/", **auth).status_code, 200)
+            self.assertEqual(urlopen.call_count, 1)
+
+    @override_settings(QSTASH_TOKEN="qs", CRON_SECRET="s3cret")
+    def test_scheduler_down_never_blocks_a_creation(self):
+        with mock.patch("urllib.request.urlopen", side_effect=OSError), \
+                self.assertLogs("capsules", "ERROR"):
+            self.assertEqual(self.create(unlock_at=self.soon(minutes=10)).status_code, 201)
 
 
 class HostingTests(Base):
