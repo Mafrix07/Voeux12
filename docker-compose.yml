@@ -1,0 +1,35 @@
+# Site + base + envoi des e-mails. À placer derrière un proxy HTTPS (Caddy, Nginx…).
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: voeux12
+      POSTGRES_DB: voeux12
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U voeux12"]
+      interval: 5s
+      retries: 10
+
+  web: &app
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://voeux12:${POSTGRES_PASSWORD}@db:5432/voeux12
+      MEDIA_ROOT: /data/media
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["data:/data"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  notifications:
+    <<: *app
+    ports: []
+    command: ["sh", "-c", "while true; do sleep 600; python manage.py send_unlock_notifications; done"]
+
+volumes:
+  db:
+  data:

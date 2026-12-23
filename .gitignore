@@ -1,0 +1,33 @@
+# Secrets : ne jamais publier
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Données personnelles : photos, voix, sauvegardes de la base
+/private_media/
+*.dump
+*.sqlite3
+*.sql.gz
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Fichiers générés
+/staticfiles/
+/frontend/public/**/*.gz
+/frontend/public/**/*.br
+.vercel
+*.log
+
+# Propre à ce PC
+demo.cmd
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

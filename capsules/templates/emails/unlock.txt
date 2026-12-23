@@ -1,0 +1,12 @@
+{% autoescape off %}Bonjour {{ name }},
+
+Le {{ capsule.created_at|date:"j F Y" }}, « {{ capsule.title }} » commençait. Aujourd’hui, le sceau peut enfin être brisé.
+
+{% if count > 1 %}{{ count }} lettres vous attendent. Installez-vous bien, et prenez votre temps.{% elif count == 1 %}Une lettre vous attend. Installez-vous bien, et prenez votre temps.{% else %}Personne n’y a finalement déposé de lettre. Il n’est pas trop tard pour ouvrir une nouvelle capsule.{% endif %}
+
+Ouvrir la capsule :
+{{ url }}
+
+Vœux12
+
+Vous recevez ce message parce que cette adresse a été confiée à cette capsule. C’est le seul que nous vous enverrons à son sujet.{% endautoescape %}

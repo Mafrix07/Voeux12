@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Vœux12, capsule temporelle",
+  "short_name": "Vœux12",
+  "description": "Écrivez ensemble, scellez, et retrouvez-vous dans douze mois.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F9F8F6",
+  "theme_color": "#F9F8F6",
+  "categories": ["lifestyle", "social"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [{ "name": "Créer une capsule", "url": "/#creer" }, { "name": "Offrir une capsule", "url": "/#offrir" }]
+}

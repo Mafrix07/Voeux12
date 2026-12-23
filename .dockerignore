@@ -1,0 +1,14 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+/staticfiles/
+/private_media/
+/frontend/public/**/*.gz
+.DS_Store
+.git
+Voeux12.png
+demo.cmd
+.vercel
+.env.local

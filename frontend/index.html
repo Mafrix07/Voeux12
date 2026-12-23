@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>%TITLE%</title>
+<meta name="description" content="%DESCRIPTION%">
+<meta name="theme-color" content="#F9F8F6">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Vœux12">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="%TITLE%">
+<meta property="og:description" content="%DESCRIPTION%">
+<meta property="og:url" content="%SITE_URL%/%QUERY%">
+<meta property="og:image" content="%SITE_URL%/icons/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icons/mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Vœux12">
+<link rel="preload" href="/fonts/lora.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/app.css">
+<script src="/js/boot.js"></script>
+<script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+
+<!-- Formes réutilisées : la cire et le sablier du logo -->
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="wax" viewBox="0 0 100 100">
+    <path fill="#C79C59" d="M50 3c8 0 12 5 19 7s14 2 18 9 2 13 5 20 6 12 4 19-9 11-12 17-4 13-11 17-14 1-21 3-13 4-20 1-9-9-15-13S5 77 4 69s4-13 4-20-4-14 0-21 11-8 16-13S42 3 50 3Z"/>
+    <circle cx="50" cy="50" r="33" fill="#BC904C"/>
+    <path fill="none" stroke="#DDB778" stroke-width="1.6" d="M20 62A33 33 0 0 1 62 19"/>
+    <g fill="none" stroke="#7A5A26" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M36 30h28M36 70h28M39 31c0 11 9 13 9 19s-9 8-9 19M61 31c0 11-9 13-9 19s9 8 9 19"/>
+    </g>
+    <path fill="#7A5A26" d="M43 66c2-5 5-6 7-8 2 2 5 3 7 8Z"/>
+  </symbol>
+</svg>
+
+<div id="backdrop" aria-hidden="true"></div>
+
+<header class="top">
+  <a href="/" data-link class="brand" aria-label="Vœux12, accueil">
+    <img class="on-paper" src="/icons/lockup.svg" width="124" height="48" alt="">
+    <img class="on-night" src="/icons/lockup-clair.svg" width="124" height="48" alt="">
+  </a>
+</header>
+
+<main id="main" tabindex="-1">
+<!-- 1. ACCUEIL : du HTML statique, lisible avant même le premier script -->
+<div id="landing">
+  <section class="hero" id="hero">
+    <div class="hero-text">
+      <h1>Confiez un bout de votre année à ceux qui comptent.</h1>
+      <p class="lead">Chacun écrit une lettre. Elles sont scellées ensemble. Dans douze mois, vous les ouvrez tous le même jour.</p>
+      <p class="actions"><a class="btn" href="/#creer" data-link>Créer une capsule</a></p>
+      <p class="offer"><a class="text-link" href="/#offrir" data-link>Offrir une capsule à quelqu’un</a></p>
+      <p class="note">Gratuit, et sans mot de passe à retenir.</p>
+    </div>
+    <!-- Une lettre déjà ouverte : en HTML, pour toucher avant le premier script -->
+    <figure class="hero-letter">
+      <div class="letter">
+        <div class="signed"><span class="avatar a0" aria-hidden="true">I</span>
+          <p><strong>Inès</strong><span>Lettre imaginée, scellée il y a un an</span></p></div>
+        <p class="hand">J’ai peur de quitter Lyon, et encore plus de ne pas partir.</p>
+        <p class="hand">Ma fierté, c’est d’avoir rappelé mon frère. Onze mois de silence, et il a décroché à la deuxième sonnerie.</p>
+        <p class="hand">Si vous lisez ça, c’est qu’on a tenu parole. Je parie que Malo est en retard et que Jeanne pleure déjà.</p>
+        <svg class="wax" viewBox="0 0 100 100" aria-hidden="true"><use href="#wax"/></svg>
+      </div>
+    </figure>
+    <noscript><p>Vœux12 a besoin de JavaScript pour ouvrir et sceller vos lettres.</p></noscript>
+    <div class="seasons" role="group" aria-label="Changer la saison du paysage">
+      <button type="button" data-season="hiver">Hiver</button>
+      <button type="button" data-season="printemps">Printemps</button>
+      <button type="button" data-season="ete">Été</button>
+      <button type="button" data-season="automne">Automne</button>
+    </div>
+  </section>
+
+  <section class="mine" id="mine" hidden>
+    <h2>Vos capsules</h2>
+    <ul id="mine-list"></ul>
+  </section>
+
+  <section class="year" aria-labelledby="year-title">
+    <h2 id="year-title">Une année, en trois temps</h2>
+    <ol>
+      <li><div class="vignette" data-scene="printemps"></div>
+        <h3>Aujourd’hui, vous écrivez</h3>
+        <p>Trois questions, une photo ou votre voix si le cœur vous en dit. Puis vous scellez.</p></li>
+      <li><div class="vignette" data-scene="automne"></div>
+        <h3>Pendant douze mois, vous vivez</h3>
+        <p>Les lettres restent fermées pour tout le monde, même pour la personne qui a créé la capsule.</p></li>
+      <li><div class="vignette" data-scene="hiver" data-night></div>
+        <h3>Le jour venu, vous ouvrez</h3>
+        <p>Un e-mail vous prévient tous en même temps. Vous retrouvez qui vous étiez, et ce que vous espériez.</p></li>
+    </ol>
+  </section>
+
+  <section class="excerpts" aria-labelledby="ex-title">
+    <h2 id="ex-title">Ce qu’on retrouve, un an après</h2>
+    <p class="note">Extraits d’une capsule imaginaire, « Les 5 inséparables ».</p>
+    <div class="scraps">
+      <blockquote><p>J’ai peur qu’on s’éloigne sans s’en rendre compte. Pas une dispute, juste des messages auxquels on répond de moins en moins.</p><footer><span class="avatar a1" aria-hidden="true">K</span>Karim</footer></blockquote>
+      <blockquote><p>J’ai appris à nager à 34 ans. Personne ne le sait, alors je l’écris ici.</p><footer><span class="avatar a2" aria-hidden="true">J</span>Jeanne</footer></blockquote>
+      <blockquote><p>Dans un an, je nous vois autour de la même table, avec une chaise de plus.</p><footer><span class="avatar a3" aria-hidden="true">M</span>Malo</footer></blockquote>
+    </div>
+  </section>
+
+  <section class="closing night" id="closing"><div class="closing-text">
+    <h2>Il y a des choses qu’on ne se dit qu’une fois par an.</h2>
+    <p class="actions"><a class="btn" href="/#creer" data-link>Créer une capsule</a></p>
+    <div id="install" class="install" hidden>
+      <p id="install-text">Gardez Vœux12 sur votre écran d’accueil, tout près, jusqu’au jour J.</p>
+      <button class="btn quiet" id="install-btn" type="button">Installer l’application</button>
+    </div>
+  </div></section>
+</div>
+
+<div id="view"></div>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- 2. CRÉATION -->
+<template id="t-create">
+  <section class="page narrow">
+    <h1 tabindex="-1">À qui pensez-vous ?</h1>
+    <p class="lead">Une bande d’amis, une famille, un amour, ou une seule personne à qui vous avez des choses à dire.</p>
+    <form class="sheet" novalidate>
+      <fieldset class="choice">
+        <legend>Cette capsule est</legend>
+        <label><input type="radio" name="kind" value="group" checked><span><strong>À ouvrir ensemble</strong> Chacun écrit, tout le monde lit le jour venu.</span></label>
+        <label><input type="radio" name="kind" value="gift"><span><strong>À offrir</strong> Vous écrivez, elle arrive par e-mail le jour choisi.</span></label>
+      </fieldset>
+      <fieldset class="recipients" data-w="recipients" hidden>
+        <legend>À qui l’offrez-vous ?</legend>
+        <div data-slot="recipients"></div>
+        <button type="button" class="text-link" data-b="add">Ajouter une personne</button>
+        <p class="help">Rien ne leur est envoyé avant le jour de l’ouverture. La surprise reste entière.</p>
+      </fieldset>
+      <div class="field">
+        <label for="f-title">Le nom de la capsule</label>
+        <input id="f-title" name="title" data-missing="Donnez un nom à votre capsule, même tout simple." required maxlength="80" autocomplete="off" aria-describedby="s-title">
+        <p class="help" id="s-title">Par exemple : <button type="button" class="hint"></button>, <button type="button" class="hint"></button>, <button type="button" class="hint"></button></p>
+      </div>
+      <div class="field">
+        <label for="f-intro"><span data-t="intro-label">Un mot pour les accueillir</span> <span class="opt">(facultatif)</span></label>
+        <textarea id="f-intro" name="intro" class="ruled" rows="3" maxlength="600" aria-describedby="s-intro"></textarea>
+        <p class="help" id="s-intro" data-t="intro-help">Ils le liront avant d’écrire. Dites-leur pourquoi vous avez pensé à eux.</p>
+      </div>
+      <div class="field">
+        <label for="f-date">Le jour de l’ouverture</label>
+        <input id="f-date" name="date" data-missing="Quel jour aimeriez-vous vous retrouver ?" type="date" required aria-describedby="s-date">
+        <p class="help" id="s-date" aria-live="polite"></p>
+      </div>
+      <div class="pair">
+        <div class="field">
+          <label for="f-name">Votre prénom</label>
+          <input id="f-name" name="creator_name" data-missing="Dites-nous votre prénom, vos proches sauront que l’idée vient de vous." required maxlength="60" autocomplete="given-name">
+        </div>
+        <div class="field">
+          <label for="f-email">Votre e-mail</label>
+          <input id="f-email" name="creator_email" data-missing="Laissez-nous votre e-mail, sans lui nous ne pourrions pas vous prévenir le jour J." type="email" required maxlength="254" autocomplete="email" aria-describedby="s-email">
+        </div>
+      </div>
+      <p class="help" id="s-email">Votre e-mail sert à vous prévenir le jour J. Les autres ne le verront pas.</p>
+      <div class="trap" aria-hidden="true"><label>Ne pas remplir <input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <p class="error" role="alert" hidden></p>
+      <button class="btn wide" type="submit">Créer la capsule</button>
+    </form>
+  </section>
+</template>
+
+<template id="t-recipient">
+  <div class="recipient">
+    <div class="field"><label>Son prénom <input name="r_name" required maxlength="60" autocomplete="off" data-missing="Comment s’appelle la personne à qui vous l’offrez ?"></label></div>
+    <div class="field"><label>Son e-mail <input name="r_email" type="email" required maxlength="254" autocomplete="off" data-missing="Il nous faut son e-mail pour lui remettre la capsule le jour venu."></label></div>
+    <button type="button" class="text-link" data-b="remove">Retirer</button>
+  </div>
+</template>
+
+<template id="t-created">
+  <section class="page narrow">
+    <h1 tabindex="-1">« <span data-t="title"></span> » <span data-t="ready">n’attend plus qu’eux.</span></h1>
+    <p class="lead" data-w="gift"><strong data-t="who"></strong> <span data-t="will-get">recevra</span> la capsule par e-mail le <span data-t="date"></span>, à condition qu’au moins une lettre soit écrite. Commencez par la vôtre, puis partagez ce lien avec ceux qui veulent écrire aussi.</p>
+    <p class="lead" data-w="group">Envoyez ce lien à celles et ceux que vous voulez retrouver le <span data-t="date"></span>. Il suffit pour entrer, ne le confiez qu’à eux.</p>
+    <div class="sheet"><div data-slot="share"></div></div>
+    <p class="actions"><a class="btn" data-a="write" data-link>Écrire ma lettre</a> <a class="text-link" data-a="vault" data-link>Voir la capsule</a></p>
+  </section>
+</template>
+
+<template id="t-share">
+  <div class="share">
+    <label for="share-link">Le lien de votre capsule</label>
+    <div class="copy"><input id="share-link" readonly><button type="button" class="btn quiet" data-b="copy">Copier</button></div>
+    <div class="share-row">
+      <button type="button" class="btn quiet" data-b="native" hidden>Partager</button>
+      <a class="btn quiet" data-a="whatsapp" target="_blank" rel="noopener">WhatsApp</a>
+      <a class="btn quiet" data-a="sms">SMS</a>
+      <a class="btn quiet" data-a="mail">E-mail</a>
+    </div>
+  </div>
+</template>
+
+<!-- 3. ÉCRITURE -->
+<template id="t-write">
+  <section class="page narrow write">
+    <form novalidate>
+      <fieldset class="step invite" data-step="invite">
+        <h1 tabindex="-1" data-t="welcome"></h1>
+        <blockquote class="word" data-w="intro"><p data-t="intro"></p><footer data-t="creator"></footer></blockquote>
+        <p class="lead">Dans la capsule « <span data-t="title"></span> », chacun dépose une lettre <span data-t="for-whom"></span>que personne ne lira avant le <strong data-t="date"></strong>. Pas même <span data-t="creator"></span>.</p>
+        <p class="actions"><button type="button" class="btn" data-b="next">Écrire ma lettre</button> <a class="text-link" data-a="vault" data-link>Voir la capsule</a></p>
+        <p class="note">Trois questions, cinq minutes, aucun compte à créer.</p>
+      </fieldset>
+
+      <fieldset class="step" data-step="q1" hidden>
+        <p class="count">Question 1 sur 3</p>
+        <label class="ask" for="q1" data-t="q1-ask">Mon plus grand défi ou ma plus grande peur cette année</label>
+        <p class="help" id="h1" data-t="q1-help">Ce qui vous empêche de dormir, ou ce qui vous fait avancer malgré tout. Vous pouvez être honnête, c’est scellé.</p>
+        <textarea id="q1" name="q1" class="ruled" rows="7" maxlength="3000" aria-describedby="h1"></textarea>
+      </fieldset>
+
+      <fieldset class="step" data-step="q2" hidden>
+        <p class="count">Question 2 sur 3</p>
+        <label class="ask" for="q2" data-t="q2-ask">Ce dont je suis le plus fier aujourd’hui</label>
+        <p class="help" id="h2" data-t="q2-help">Même si c’est petit. Même si personne ne l’a remarqué.</p>
+        <textarea id="q2" name="q2" class="ruled" rows="7" maxlength="3000" aria-describedby="h2"></textarea>
+      </fieldset>
+
+      <fieldset class="step" data-step="q3" hidden>
+        <p class="count">Question 3 sur 3</p>
+        <label class="ask" for="q3" data-t="q3-ask">Un mot pour nous, ou là où j’imagine que nous serons dans 12 mois</label>
+        <p class="help" id="h3" data-t="q3-help">Écrivez-leur comme si vous leur parliez dans un an. C’est exactement ce qui va se passer.</p>
+        <textarea id="q3" name="q3" class="ruled" rows="7" maxlength="3000" aria-describedby="h3"></textarea>
+      </fieldset>
+
+      <fieldset class="step" data-step="media" hidden>
+        <h2 class="ask" tabindex="-1">Glissez un souvenir dans l’enveloppe</h2>
+        <p class="help">Un visage, un lieu, ou votre voix telle qu’elle est aujourd’hui. C’est facultatif.</p>
+        <div class="media-grid">
+          <div class="media-box" data-m="photo">
+            <h3>Une photo</h3>
+            <div data-slot="photo"></div>
+            <label class="btn quiet file"><span data-t="photo-label">Choisir une photo</span><input type="file" accept="image/*" data-b="photo"></label>
+            <button type="button" class="text-link" data-b="photo-del" hidden>Retirer la photo</button>
+          </div>
+          <div class="media-box" data-m="audio">
+            <h3>Votre voix, 60 secondes</h3>
+            <div data-slot="audio"></div>
+            <button type="button" class="btn quiet rec" data-b="rec">Enregistrer ma voix</button>
+            <button type="button" class="text-link" data-b="audio-del" hidden>Effacer et recommencer</button>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="step" data-step="sign" hidden>
+        <h2 class="ask" tabindex="-1">Signez votre lettre</h2>
+        <p class="help">Une fois scellée, elle ne pourra plus être relue ni modifiée avant le <span data-t="date"></span>.</p>
+        <div class="field"><label for="w-name">Votre prénom ou surnom</label>
+          <input id="w-name" name="name" data-missing="Signez votre lettre, vos proches voudront savoir qu’elle vient de vous." required maxlength="60" autocomplete="given-name"></div>
+        <div class="field"><label for="w-email">Votre e-mail</label>
+          <input id="w-email" name="email" data-missing="Laissez-nous votre e-mail, sans lui nous ne pourrions pas vous prévenir le jour J." type="email" required maxlength="254" autocomplete="email" aria-describedby="w-help">
+          <p class="help" id="w-help">Pour vous écrire une seule fois, le jour de l’ouverture. Les autres ne le verront pas.</p></div>
+        <div class="trap" aria-hidden="true"><label>Ne pas remplir <input name="website" tabindex="-1" autocomplete="off"></label></div>
+      </fieldset>
+
+      <p class="error" role="alert" hidden></p>
+      <div class="step-nav" hidden>
+        <button type="button" class="text-link" data-b="back">Revenir</button>
+        <button type="submit" class="btn" data-b="go">Continuer</button>
+      </div>
+    </form>
+  </section>
+</template>
+
+<template id="t-sealing">
+  <section class="sealing" aria-live="polite">
+    <div class="stage" aria-hidden="true">
+      <div class="fold"><i class="mid"></i><i class="up"></i><i class="down"></i></div>
+      <div data-slot="env"></div>
+    </div>
+    <div class="sealed-text">
+      <h1 tabindex="-1">Votre mot est désormais en sécurité.</h1>
+      <p class="lead" data-t="farewell"></p>
+      <p class="actions"><button type="button" class="btn" data-b="done">Voir la capsule</button></p>
+    </div>
+  </section>
+</template>
+
+<!-- 4. COFFRE SCELLÉ -->
+<template id="t-vault">
+  <section class="page vault">
+    <div class="vault-time">
+      <h1 tabindex="-1" data-t="title"></h1>
+      <p class="dedication" data-w="gift">Pour <span data-t="who"></span></p>
+      <div class="heart">
+        <div class="lanterns" data-slot="lanterns"></div>
+        <div data-slot="glass"></div>
+        <span class="beat"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#wax"/></svg></span>
+      </div>
+      <div class="panel">
+      <p class="countdown">Il reste encore <span class="big" data-t="big"></span> de silence <span data-t="before">avant vos retrouvailles.</span></p>
+      <p class="until"><span data-t="small"></span> Rendez-vous le <span data-t="date"></span>.</p>
+      <p class="whisper" data-t="whisper"></p>
+      </div>
+    </div>
+    <div class="vault-people">
+      <div class="join" data-w="join"><p>Votre lettre manque encore.</p><a class="btn" data-a="write" data-link>Écrire ma lettre</a></div>
+      <blockquote class="word" data-w="intro"><p data-t="intro"></p><footer data-t="creator"></footer></blockquote>
+      <h2 data-t="members-title"></h2>
+      <ul class="members" data-slot="members"></ul>
+      <h2>Il manque quelqu’un ?</h2>
+      <p>On peut rejoindre la capsule jusqu’à la dernière minute avant l’ouverture.</p>
+      <div data-slot="share"></div>
+    </div>
+  </section>
+</template>
+
+<!-- 5. RÉVÉLATION -->
+<template id="t-reveal">
+  <section class="page reveal">
+    <div class="reveal-stage" data-slot="stage"></div>
+    <nav class="reveal-nav" aria-label="Lettres" hidden>
+      <button type="button" class="text-link" data-b="table">Les enveloppes</button>
+      <span data-t="pos" aria-live="polite"></span>
+      <button type="button" class="btn" data-b="next">Lettre suivante</button>
+    </nav>
+  </section>
+</template>
+
+<template id="t-message">
+  <section class="page narrow message">
+    <h1 tabindex="-1" data-t="title"></h1>
+    <p class="lead" data-t="text"></p>
+    <p class="actions"><button type="button" class="btn" data-b="retry" hidden>Réessayer</button> <a class="text-link" href="/" data-link>Revenir à l’accueil</a></p>
+  </section>
+</template>
+</body>
+</html>

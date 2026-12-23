@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["fra1"],
+  "buildCommand": "python scripts/vercel_build.py",
+  "crons": [{ "path": "/api/cron/notifications/", "schedule": "0 9 * * *" }]
+}
