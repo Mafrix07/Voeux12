@@ -7,7 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Capsule, Contribution, Media, Recipient, User, one_year_from_now
+from .models import MAX_ANSWER, Capsule, Contribution, Media, Recipient, User, one_year_from_now
 from .uploads import clean_audio, clean_photo
 
 
@@ -119,12 +119,22 @@ class CapsuleStatusSerializer(serializers.ModelSerializer):
         return [{"name": name, "sealed_at": sealed_at} for name, sealed_at in rows]
 
 
+class AnswerField(serializers.CharField):
+    """Un formulaire envoie chaque retour à la ligne sous la forme de deux
+    caractères : on n’en compte qu’un, comme la page où l’on écrit."""
+
+    def to_internal_value(self, data):
+        if isinstance(data, str):
+            data = data.replace("\r\n", "\n")
+        return super().to_internal_value(data)
+
+
 class ContributionCreateSerializer(HoneypotMixin):
     name = serializers.CharField(max_length=60)
     email = serializers.EmailField(max_length=254)
-    q1 = serializers.CharField(max_length=3000, required=False, allow_blank=True, default="")
-    q2 = serializers.CharField(max_length=3000, required=False, allow_blank=True, default="")
-    q3 = serializers.CharField(max_length=3000, required=False, allow_blank=True, default="")
+    q1 = AnswerField(max_length=MAX_ANSWER, required=False, allow_blank=True, default="")
+    q2 = AnswerField(max_length=MAX_ANSWER, required=False, allow_blank=True, default="")
+    q3 = AnswerField(max_length=MAX_ANSWER, required=False, allow_blank=True, default="")
     photo = serializers.FileField(required=False)
     audio = serializers.FileField(required=False)
     audio_duration = serializers.IntegerField(

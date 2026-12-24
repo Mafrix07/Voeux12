@@ -3,10 +3,11 @@ import { envelope, sealEnvelope } from "../envelope.js";
 import { audioPlayer } from "../letter.js";
 import { canRecord, compressPhoto, recordVoice } from "../media.js";
 import { clearDraft, getDraft, getMe, remember, setDraft, setMe } from "../store.js";
-import { animate, checkFields, forWhom, formatDate, formatHour, formatTime, h, isToday, openingMoment, showError, template, whenOpens } from "../ui.js";
+import { animate, checkFields, forWhom, formatDate, formatHour, formatTime, h, isToday, openingMoment, plural, showError, template, whenOpens } from "../ui.js";
 import { lantern } from "../scene.js";
 import { go, setNight, show } from "../app.js";
 
+const MAX_ANSWER = 10000; // le même nombre que sur le serveur
 const STEPS = ["invite", "q1", "q2", "q3", "media", "sign"];
 // L'année passe derrière la page pendant qu'on écrit.
 const SKY = { invite: "ete", q1: "automne", q2: "ete", q3: "printemps", media: "automne", sign: "hiver" };
@@ -53,9 +54,23 @@ export function writeView(capsule, { start = "invite" } = {}) {
   // Le brouillon survit à un rechargement ou à un appel reçu en pleine phrase.
   const me = getMe();
   const draft = getDraft(capsule.token);
+  // Un texte collé trop long n’est jamais coupé en silence : on le dit, et on attend.
+  const excess = (field) => field.value.length - MAX_ANSWER;
+  const tooLong = (field) => `Cette réponse dépasse la place prévue de ${plural(excess(field), "caractère", "caractères")}. Raccourcissez-la un peu.`;
   answers.forEach((field) => {
     field.value = draft[field.name] || "";
+    const room = h("p", { className: "help", hidden: true });
+    room.setAttribute("aria-live", "polite");
+    field.after(room);
+    const measure = () => {
+      const left = -excess(field);
+      room.hidden = left > 500;
+      room.textContent = left < 0 ? `${plural(-left, "caractère", "caractères")} de trop.` : `Il vous reste ${plural(left, "caractère", "caractères")}.`;
+    };
+    measure();
     field.addEventListener("input", () => {
+      measure();
+      showError(error, "");
       setDraft(capsule.token, Object.fromEntries(answers.map((f) => [f.name, f.value])));
     });
   });
@@ -150,6 +165,13 @@ export function writeView(capsule, { start = "invite" } = {}) {
     event.preventDefault();
     if (busy) return;
     if (step === "invite") { move(1); return; }
+    const long = answers.find((f) => excess(f) > 0);
+    if (long && (long.name === step || step === "sign")) {
+      step = long.name;
+      render();
+      showError(error, tooLong(long));
+      return;
+    }
     if (step !== "sign") {
       // Laisser l’enregistrement en cours se terminer avant de tourner la page.
       if (recording) {

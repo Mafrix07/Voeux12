@@ -122,14 +122,17 @@ class Recipient(models.Model):
         return f"{self.name}, {self.capsule}"
 
 
+MAX_ANSWER = 10000  # le même nombre que dans write.js
+
+
 class Contribution(models.Model):
     capsule = models.ForeignKey(Capsule, on_delete=models.CASCADE, related_name="contributions")
     user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="contributions",
                              verbose_name="personne")
     display_name = models.CharField("prénom", max_length=60)
-    q1 = models.TextField("défi ou peur", max_length=3000, blank=True)
-    q2 = models.TextField("fierté", max_length=3000, blank=True)
-    q3 = models.TextField("un mot pour nous", max_length=3000, blank=True)
+    q1 = models.TextField("défi ou peur", max_length=MAX_ANSWER, blank=True)
+    q2 = models.TextField("fierté", max_length=MAX_ANSWER, blank=True)
+    q3 = models.TextField("un mot pour nous", max_length=MAX_ANSWER, blank=True)
     sealed_at = models.DateTimeField("scellée le", auto_now_add=True)
     notified_at = models.DateTimeField("prévenu le", null=True, editable=False)
 

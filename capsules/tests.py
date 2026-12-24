@@ -134,7 +134,7 @@ class SealTests(Base):
 
     def test_rejects_bad_input(self):
         capsule = self.capsule()
-        for bad in ({"q1": "", "q3": " "}, {"email": "x"}, {"q1": "x" * 3001}, {"website": "s"},
+        for bad in ({"q1": "", "q3": " "}, {"email": "x"}, {"q1": "x" * 10001}, {"website": "s"},
                     {"photo": SimpleUploadedFile("a.jpg", b"<script>")},
                     {"audio": SimpleUploadedFile("a.webm", b"<html>" * 9)},
                     {"audio": SimpleUploadedFile("a.webm", WEBM), "audio_duration": 61},
@@ -143,6 +143,14 @@ class SealTests(Base):
         huge = SimpleUploadedFile("a.jpg", b"0" * 6 * 1024 * 1024)
         self.assertEqual(self.write(capsule, photo=huge).status_code, 413)
         self.assertEqual(Contribution.objects.count(), 0)
+
+    def test_line_breaks_count_once(self):
+        capsule = self.capsule()
+        lines = "a\n" * 4999 + "ab"  # 10 000 caractères, 14 999 une fois envoyés
+        sent = lines.replace("\n", "\r\n")
+        self.assertEqual(self.write(capsule, q1=sent + "c").status_code, 400)
+        self.assertEqual(self.write(capsule, q1=sent, q2=sent, q3=sent).status_code, 201)
+        self.assertEqual(Contribution.objects.get().q1, lines)
 
     def test_unknown_token(self):
         for path in ("", "reveal/", "contributions/"):
